@@ -149,6 +149,10 @@ async def lifespan(app: FastAPI):
     await db.crypto_events.create_index("symbol")
     await db.crypto_events.create_index("timestamp")
     await db.user_assets.create_index("userId")
+    # /mine фильтрует по {userId, companyId: None} и {userId, type} — single-key
+    # индекс заставляет Mongo сканировать все активы игрока (2000+ у кита).
+    await db.user_assets.create_index([("userId", 1), ("companyId", 1)])
+    await db.user_assets.create_index([("userId", 1), ("type", 1)])
     await db.asset_market.create_index("slug", unique=True)
     await db.companies.create_index("ownerId", unique=True)
     await db.company_members.create_index([("companyId", 1), ("userId", 1)])

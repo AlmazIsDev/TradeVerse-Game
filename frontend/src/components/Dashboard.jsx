@@ -1,35 +1,47 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import Sidebar from './Sidebar'
 import Header from './Header'
 import AccountTab from './AccountTab'
-import StocksTab from './StocksTab'
-import BankTab from './BankTab'
-import LoansTab from './LoansTab'
-import CryptoTab from './CryptoTab'
-import ShopTab from './ShopTab'
-import LeaderboardTab from './LeaderboardTab'
-import AchievementsTab from './AchievementsTab'
-import TutorialTab from './TutorialTab'
-import TourOverlay from './TourOverlay'
-import MarketTab from './MarketTab'
-import CentralMarketTab from './CentralMarketTab'
-import MyAssetsTab from './MyAssetsTab'
-import InventoryTab from './InventoryTab'
-import MyCompanyTab from './MyCompanyTab'
-import CityRoofTab from './CityRoofTab'
-import MiningTab from './MiningTab'
-import CarsTab from './CarsTab'
-import PlayerBusinessesTab from './PlayerBusinessesTab'
-import SettingsPage from './SettingsPage'
-import ClickerTab from './ClickerTab'
-import SupportPage from './SupportPage'
-import AdminPanel from './AdminPanel'
 import NotificationCenter from './NotificationCenter'
 import LegalFooter from './LegalFooter'
 import ToastHost from './Toast'
 import { fetchCurrentUser, API_BASE_URL, getTokenExpiryMs, refreshAndReschedule } from '../services/api'
 import { Shield } from 'lucide-react'
+
+// Остальные вкладки — ленивые: код каждой (~30-110 KB исходника) попадает в
+// отдельный чанк и грузится при первом открытии вкладки, а не в стартовый бандл.
+const StocksTab = lazy(() => import('./StocksTab'))
+const BankTab = lazy(() => import('./BankTab'))
+const LoansTab = lazy(() => import('./LoansTab'))
+const CryptoTab = lazy(() => import('./CryptoTab'))
+const ShopTab = lazy(() => import('./ShopTab'))
+const LeaderboardTab = lazy(() => import('./LeaderboardTab'))
+const AchievementsTab = lazy(() => import('./AchievementsTab'))
+const TutorialTab = lazy(() => import('./TutorialTab'))
+const TourOverlay = lazy(() => import('./TourOverlay'))
+const MarketTab = lazy(() => import('./MarketTab'))
+const CentralMarketTab = lazy(() => import('./CentralMarketTab'))
+const MyAssetsTab = lazy(() => import('./MyAssetsTab'))
+const InventoryTab = lazy(() => import('./InventoryTab'))
+const MyCompanyTab = lazy(() => import('./MyCompanyTab'))
+const CityRoofTab = lazy(() => import('./CityRoofTab'))
+const MiningTab = lazy(() => import('./MiningTab'))
+const CarsTab = lazy(() => import('./CarsTab'))
+const PlayerBusinessesTab = lazy(() => import('./PlayerBusinessesTab'))
+const SettingsPage = lazy(() => import('./SettingsPage'))
+const ClickerTab = lazy(() => import('./ClickerTab'))
+const SupportPage = lazy(() => import('./SupportPage'))
+const AdminPanel = lazy(() => import('./AdminPanel'))
+
+function TabFallback() {
+  return (
+    <div className="loading-state">
+      <div className="spinner" />
+      <p>…</p>
+    </div>
+  )
+}
 
 const STORAGE_KEY = 'tradeverse_user'
 
@@ -223,7 +235,9 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           onOpenSettings={() => setActiveTab('settings')}
         />
         <div className="dashboard-content">
-          {renderContent()}
+          <Suspense fallback={<TabFallback />}>
+            {renderContent()}
+          </Suspense>
         </div>
         <LegalFooter />
       </div>
@@ -238,8 +252,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
           <Shield size={22} />
         </button>
       )}
-      {tourOpen && <TourOverlay startKey={tourOpen} onTabChange={setActiveTab} onClose={() => setTourOpen(null)} />}
-      {showAdmin && <AdminPanel user={user} onClose={() => setShowAdmin(false)} />}
+      {tourOpen && (
+        <Suspense fallback={null}>
+          <TourOverlay startKey={tourOpen} onTabChange={setActiveTab} onClose={() => setTourOpen(null)} />
+        </Suspense>
+      )}
+      {showAdmin && (
+        <Suspense fallback={null}>
+          <AdminPanel user={user} onClose={() => setShowAdmin(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }

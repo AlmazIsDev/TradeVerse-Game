@@ -1085,7 +1085,13 @@ function AdminPanelContent({ user, onClose }) {
   return (
     <div className="admin-panel admin-panel-modern">
       <div className="admin-header">
-        <h2><ShieldAlert size={20} /> {t('admin.title')}</h2>
+        <h2><ShieldAlert size={20} /> {t('admin.title')}
+          {(user?.world || (() => { try { return JSON.parse(localStorage.getItem('tradeverse_user') || '{}').world } catch { return null } })()) && (
+            <span className="admin-world-tag" title={t('worldsAdmin.inWorldHint', 'Правки настроек применяются к этому миру, не к основному')}>
+              🌍 #{user?.world || JSON.parse(localStorage.getItem('tradeverse_user') || '{}').world}
+            </span>
+          )}
+        </h2>
         <button className="admin-close-btn" title={t('common.close')} aria-label={t('common.close')} onClick={onClose}>
           <X size={20} />
         </button>

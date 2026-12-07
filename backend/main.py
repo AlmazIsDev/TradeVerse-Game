@@ -747,8 +747,17 @@ _LEADERBOARD_SORT_FIELD = {
 # Кэш рассчитанного лидерборда (общий для всех сортировок — сортировка/срез
 # делаются на готовом списке). Тяжёлый обсчёт по всем игрокам не выполняется
 # на каждый запрос, что ускоряет загрузку любого лидерборда.
-_LB_CACHE: dict = {"ts": None, "entries": None}
+# Раздельный на БД ("main" / "world:<N>"): иначе мир замещает основной
+# лидерборд и наоборот — «сбивается таблица лидеров».
+_LB_CACHE: dict[str, dict] = {}
 _LB_CACHE_TTL_S = 75   # чуть больше интервала планировщика (60с): прогрев снизу держит кэш живым
+
+
+def _lb_cache_slot() -> dict:
+    import worlds as worlds_module
+    world = worlds_module.current_world()
+    key = f"world:{world['number']}" if world is not None else "main"
+    return _LB_CACHE.setdefault(key, {"ts": None, "entries": None})
 
 
 async def _compute_leaderboard_entries(db: AsyncIOMotorDatabase, user_query: Optional[dict] = None) -> list[dict]:
@@ -863,21 +872,23 @@ async def _compute_leaderboard_entries(db: AsyncIOMotorDatabase, user_query: Opt
 async def _leaderboard_entries(db: AsyncIOMotorDatabase) -> list[dict]:
     """Обсчёт лидерборда через общий кэш: тяжёлый aggregate по ledger'у
     не должен считываться на каждый запрос (и на каждую страницу админки)."""
+    slot = _lb_cache_slot()
     now_ts = datetime.now(timezone.utc)
-    cached, cached_ts = _LB_CACHE["entries"], _LB_CACHE["ts"]
+    cached, cached_ts = slot["entries"], slot["ts"]
     if cached is not None and isinstance(cached_ts, datetime) and (now_ts - cached_ts).total_seconds() < _LB_CACHE_TTL_S:
         return cached
     entries = await _compute_leaderboard_entries(db)
-    _LB_CACHE["entries"] = entries
-    _LB_CACHE["ts"] = now_ts
+    slot["entries"] = entries
+    slot["ts"] = now_ts
     return entries
 
 
 async def refresh_leaderboard_cache(db: AsyncIOMotorDatabase) -> None:
     """Прогрев кэша из планировщика — тогда GET /api/leaderboard всегда тёплый."""
+    slot = _lb_cache_slot()
     entries = await _compute_leaderboard_entries(db)
-    _LB_CACHE["entries"] = entries
-    _LB_CACHE["ts"] = datetime.now(timezone.utc)
+    slot["entries"] = entries
+    slot["ts"] = datetime.now(timezone.utc)
 
 
 async def _entry_for_user(db: AsyncIOMotorDatabase, oid) -> Optional[dict]:
@@ -890,7 +901,8 @@ async def _entry_for_user(db: AsyncIOMotorDatabase, oid) -> Optional[dict]:
     # Только peek в кэш — промах не должен пересобирать весь лидерборд
     # (6–9 с): для одного игрока считаем локально (1–1.6 с).
     uid = str(oid)
-    cached, cached_ts = _LB_CACHE["entries"], _LB_CACHE["ts"]
+    slot = _lb_cache_slot()
+    cached, cached_ts = slot["entries"], slot["ts"]
     if (cached is not None and isinstance(cached_ts, datetime)
             and (datetime.now(timezone.utc) - cached_ts).total_seconds() < _LB_CACHE_TTL_S):
         for e in cached:

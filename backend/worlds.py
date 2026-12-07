@@ -48,8 +48,11 @@ admin_router = APIRouter(prefix="/api/admin/worlds", tags=["worlds-admin"])
 # claim "world" из JWT и шедулером на время прогона тика по базе мира.
 # ContextVar живёт в timeutil — оттуда его читает now_utc().
 
-# Кэш документов миров: {number: doc}. Инвалидируется при правке мира админом.
-_cache: dict[int, dict] = {}
+# Кэш документов миров: {number: (doc, ts)}. TTL короткий: документ может
+# поменяться в другом процессе (второй uvicorn, скрипт) — без TTL «прилипает»
+# устаревший/удалённый мир и вход ломается («мир не найден» при верном номере).
+_CACHE_TTL_S = 10.0
+_cache: dict[int, tuple[dict, float]] = {}
 
 
 def invalidate_cache(number: int | None = None) -> None:
@@ -60,11 +63,15 @@ def invalidate_cache(number: int | None = None) -> None:
 
 
 async def world_doc(main_db: AsyncIOMotorDatabase, number: int) -> dict | None:
-    doc = _cache.get(number)
-    if doc is None:
-        doc = await main_db.worlds.find_one({"number": number})
-        if doc is not None:
-            _cache[number] = doc
+    import time as _time
+    hit = _cache.get(number)
+    if hit is not None and _time.monotonic() - hit[1] < _CACHE_TTL_S:
+        return hit[0]
+    doc = await main_db.worlds.find_one({"number": number})
+    if doc is not None:
+        _cache[number] = (doc, _time.monotonic())
+    else:
+        _cache.pop(number, None)
     return doc
 
 

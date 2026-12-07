@@ -39,7 +39,18 @@ DEFAULTS: dict[str, Any] = {
     "component_cost": COMPONENT_COST,
 }
 
-_cache: dict[str, Any] | None = None
+# Кэш раздельный на БД: основная ("main") и каждый доп-мир ("world:<N>") —
+# у миров свои переопределения в их app_config. Активный мир берётся из
+# timeutil-контекста (ставится middleware/шидулером).
+_cache: dict[str, dict[str, Any]] = {}
+
+
+def _cache_key() -> str:
+    from timeutil import _active_world
+    world = _active_world.get()
+    if world is not None:
+        return f"world:{world.get('number')}"
+    return "main"
 
 
 def _deep_merge(base: Any, override: Any) -> Any:
@@ -92,24 +103,23 @@ async def _load_overrides(db: AsyncIOMotorDatabase) -> dict:
 
 
 async def get_balance(db: AsyncIOMotorDatabase) -> dict:
-    """Текущий баланс (дефолты + переопределения), кешируется в процессе."""
-    global _cache
-    if _cache is None:
+    """Текущий баланс (дефолты + переопределения), кешируется на БД."""
+    key = _cache_key()
+    if key not in _cache:
         overrides = await _load_overrides(db)
-        _cache = _deep_merge(copy.deepcopy(DEFAULTS), overrides)
-    return copy.deepcopy(_cache)
+        _cache[key] = _deep_merge(copy.deepcopy(DEFAULTS), overrides)
+    return copy.deepcopy(_cache[key])
 
 
 async def set_balance(db: AsyncIOMotorDatabase, patch: dict) -> dict:
     """Сохраняет переопределения: patch мержится поверх текущих overrides."""
-    global _cache
     for section, value in patch.items():
         if section not in DEFAULTS:
             raise ValueError(f"{section}: неизвестный раздел баланса")
         _validate_shape(value, DEFAULTS[section], section)
     overrides = _deep_merge(await _load_overrides(db), patch)
     await upsert_config(db, BALANCE_KEY, json.dumps(overrides, ensure_ascii=False))
-    _cache = None
+    _cache.pop(_cache_key(), None)
     return await get_balance(db)
 
 
@@ -119,9 +129,8 @@ async def warm_cache(db: AsyncIOMotorDatabase) -> None:
 
 
 def current(section: str) -> Any:
-    """Синхронное чтение раздела баланса; до прогрева отдаёт дефолты."""
-    source = _cache if _cache is not None else DEFAULTS
-    return source[section]
+    """Синхронное чтение раздела баланса активной БД; до прогрева отдаёт дефолты."""
+    return _cache.get(_cache_key(), DEFAULTS)[section]
 
 
 class _LiveSection(Mapping):
@@ -149,8 +158,7 @@ def live(section: str) -> Mapping:
 
 
 def invalidate_cache() -> None:
-    global _cache
-    _cache = None
+    _cache.pop(_cache_key(), None)
 
 
 router = APIRouter(prefix="/api/admin/game-balance", tags=["game-balance-admin"])

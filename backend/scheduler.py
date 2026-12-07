@@ -32,8 +32,9 @@ async def _tick():
     # Доп-миры: тот же набор работ по каждой базе мира, но с активированным
     # миром — now_utc() внутри задач отдаёт ускоренное игровое время.
     import worlds as worlds_module
+    import time as _time
     async for wdoc in db.worlds.find({}):
-        worlds_module._cache[wdoc["number"]] = wdoc
+        worlds_module._cache[wdoc["number"]] = (wdoc, _time.monotonic())
         with worlds_module.world_scope(wdoc):
             try:
                 await _tick_db(worlds_module.world_db(wdoc["number"]))

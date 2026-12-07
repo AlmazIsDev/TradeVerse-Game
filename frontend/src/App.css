@@ -5795,3 +5795,98 @@ textarea:focus {
   gap: 6px;
   margin-bottom: 12px;
 }
+
+/* ── Миры (доп-миры): выбор на экране входа и плашка в шапке ─────────────── */
+.world-picker { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 10px; }
+.world-picker-title { font-size: 13px; opacity: .8; margin-bottom: 8px; }
+.world-picker-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.world-picker-row:last-child { margin-bottom: 0; }
+.world-chip { flex: 1; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.world-chip.selected { background: var(--accent, #4f8cff); border-color: transparent; }
+.world-chip-reg { flex: 0 0 auto; font-size: 12px; opacity: .85; }
+.world-scale { opacity: .7; font-size: 12px; }
+.world-back-btn { margin-top: 8px; width: 100%; background: none; border: none; color: inherit; opacity: .7; cursor: pointer; font-size: 13px; }
+.world-badge { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(79,140,255,.15); border: 1px solid rgba(79,140,255,.4); font-size: 13px; }
+.world-badge-name { font-weight: 600; }
+.world-withdraw-btn { padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
+.world-withdraw-btn:disabled { opacity: .5; cursor: default; }
+.world-badge-msg { font-size: 12px; opacity: .85; }
+
+/* Форма создания мира: поля с подписью и пояснением */
+.world-form-grid { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.world-field { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.world-field > span { font-size: 12px; font-weight: 600; opacity: .85; }
+.world-field small { font-size: 11px; opacity: .55; line-height: 1.3; }
+.world-create-btn { height: 36px; }
+
+/* ── Таблица миров в админке ─────────────────────────────────────────────── */
+.worlds-table-wrap { overflow-x: auto; margin-top: var(--spacing-lg, 20px); }
+.worlds-table { width: 100%; border-collapse: collapse; background: var(--color-bg-secondary, rgba(255,255,255,.03)); border-radius: 12px; overflow: hidden; }
+.worlds-table th, .worlds-table td { padding: 10px 14px; text-align: left; font-size: 13px; }
+.worlds-table thead th {
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--color-text-secondary); background: rgba(255,255,255,.04);
+  border-bottom: 1px solid rgba(255,255,255,.08); white-space: nowrap;
+}
+.worlds-table tbody tr { border-bottom: 1px solid rgba(255,255,255,.05); transition: background .15s; }
+.worlds-table tbody tr:hover { background: rgba(255,255,255,.04); }
+.worlds-table tbody tr:last-child { border-bottom: none; }
+.worlds-empty {
+  margin-top: var(--spacing-lg, 20px); padding: 36px 20px; text-align: center;
+  border: 1px dashed rgba(255,255,255,.15); border-radius: 12px;
+  color: var(--color-text-secondary); font-size: 14px;
+}
+.worlds-empty .worlds-empty-icon { font-size: 34px; margin-bottom: 10px; opacity: .7; }
+.worlds-actions { display: flex; gap: 6px; }
+.world-status { white-space: nowrap; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.world-status.active { color: #4ade80; background: rgba(74, 222, 128, .12); }
+.world-status.frozen { color: #7dd3fc; background: rgba(125, 211, 252, .12); }
+
+/* Экран приватного мира (заявка доступа) */
+.world-private-screen { text-align: center; padding: 18px 8px; }
+.world-private-icon { font-size: 40px; margin-bottom: 8px; }
+.world-private-screen h2 { margin: 0 0 8px; }
+.world-private-msg { font-size: 13px; opacity: .8; margin: 4px 0; }
+.world-private-hint { font-size: 13px; opacity: .6; margin: 8px 0 16px; }
+
+/* Заявки доступа в приватный мир (админка) */
+.world-requests { position: relative; }
+.world-requests-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
+.world-request-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.world-request-name { font-weight: 600; }
+.world-request-date { opacity: .5; font-size: 11px; flex: 1; }
+.world-requests-empty { font-size: 12px; opacity: .5; }
+.world-status.private { color: #fbbf24; }
+.world-field-check input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+
+/* Модальное окно вывода из мира */
+.world-modal-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.55); backdrop-filter: blur(2px);
+}
+.world-modal {
+  width: min(380px, 92vw); padding: 20px 22px; border-radius: 14px;
+  background: var(--color-bg-primary, #16181d); color: var(--color-text-primary, #eee);
+  border: 1px solid rgba(255,255,255,.1); box-shadow: 0 18px 50px rgba(0,0,0,.5);
+}
+.world-modal h3 { margin: 0 0 8px; font-size: 16px; }
+.world-modal-rate { font-size: 12px; opacity: .65; margin: 0 0 14px; }
+.world-modal-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px;
+  border-radius: 8px; border: 1px solid rgba(255,255,255,.18);
+  background: rgba(255,255,255,.05); color: inherit; outline: none;
+}
+.world-modal-input:focus { border-color: var(--accent, #4f8cff); }
+.world-modal-payout { margin-top: 8px; font-size: 14px; color: #4ade80; font-weight: 600; }
+.world-modal-all {
+  margin-top: 8px; padding: 4px 12px; font-size: 12px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.2); background: transparent; color: inherit; cursor: pointer;
+}
+.world-modal-msg { margin-top: 10px; font-size: 12px; opacity: .8; }
+.world-modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+.world-modal-actions button {
+  flex: 1; padding: 9px 0; border-radius: 8px; font-size: 14px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.18); background: transparent; color: inherit;
+}
+.world-modal-go { background: var(--accent, #4f8cff) !important; border-color: transparent !important; font-weight: 600; }
+.world-modal-actions button:disabled { opacity: .45; cursor: default; }

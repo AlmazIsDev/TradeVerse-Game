@@ -2045,7 +2045,19 @@
     "featureEmpireDesc": "帝国を築き、ライバルの株を買収して TradeVerse の頂点に立ちましょう。",
     "footerText": "2 つの資産クラス。1 つの目標。市場を支配するのはあなたです。",
     "referrerLabel": "友人のニックネーム（任意）",
-    "referrerPlaceholder": "あなたを招待した友人のニックネーム"
+    "referrerPlaceholder": "あなたを招待した友人のニックネーム",
+    "worldsTitle": "追加ワールド",
+    "worldEnter": "ワールドに入る",
+    "worldRegister": "新規登録",
+    "worldRegisterShort": "登録",
+    "worldRegisterTitle": "ワールドに登録",
+    "worldEnterTitle": "ワールドに入る",
+    "worldHint": "同じログインとパスワードで入れます。ワールド内では時間が速く進み、稼いだお金はメインアカウントに引き出せます。",
+    "worldGo": "ワールドに入る",
+    "worldAccessRequested": "リクエストを送信しました。管理者の承認をお待ちください",
+    "worldPrivateTitle": "ワールド #{{n}} はプライベートです",
+    "worldPrivateHint": "このワールドに入るにはリクエストを送信してください。管理者が手動で承認します。",
+    "worldRequestAccess": "アクセスをリクエスト"
   },
   "admin": {
     "title": "管理パネル",
@@ -3973,5 +3985,51 @@
         "text": "▶「採掘を開始」を押します。ステータスが「採掘中」に変わり、オフラインでもティックごとに収入が入ります。電気代は銀行の「電気」口座から引かれるので、残高を切らさないように。「確認」を押してください。"
       }
     }
+  },
+  "world": {
+    "withdraw": "引き出す",
+    "withdrawn": "引き出し: {{amount}} $ ×{{scale}} → {{payout}} $",
+    "badgeTitle": "追加ワールド内：時間が速く進みます",
+    "modalTitle": "ワールドから引き出し",
+    "modalRate": "レート: ワールド内 {{scale}} $ = メイン 1 $",
+    "inWorld": "ワールド内",
+    "amountPh": "引き出す金額",
+    "all": "すべて",
+    "enterAmount": "金額を入力してください"
+  },
+  "worldsAdmin": {
+    "title": "ワールド",
+    "hint": "追加ワールドは時間が速く進む（×scale）ゲームの隔離コピーです。お金は 1:scale のレートでメインアカウントに引き出されます。",
+    "name": "名前",
+    "namePh": "名前（任意）",
+    "scale": "時間の速さ",
+    "scaleShort": "時間",
+    "startBalance": "初期資金",
+    "numberPh": "自動",
+    "numberTitle": "番号（空 = 自動）",
+    "create": "作成",
+    "status": "状態",
+    "frozen": "凍結中",
+    "active": "稼働中",
+    "created": "ワールドを作成しました",
+    "saved": "保存しました",
+    "deleted": "ワールドを削除しました",
+    "deleteConfirm": "このワールドを削除しますか？ワールドのデータベースは完全に削除されます。",
+    "empty": "ワールドはまだありません",
+    "nameHelp": "プレイヤーに表示されるワールド名",
+    "scaleHelp": "×10 = 現実の2.4時間でゲーム内1日。引き出しレート：ワールド内 N → メインで N/scale（速いほどレートは低い）",
+    "startBalanceHelp": "初めてワールドに入ったときに受け取る金額",
+    "numberHelp": "空のままにすると次の空き番号が割り当てられます",
+    "number": "番号",
+    "emptyHint": "最初のワールドを作成すると、プレイヤーのログイン画面に表示されます",
+    "freeze": "凍結",
+    "unfreeze": "再開",
+    "private": "プライベート",
+    "privateHelp": "手動で承認するリクエスト経由でのみ入場可能",
+    "access": "アクセス",
+    "requests": "リクエスト",
+    "noRequests": "リクエストはありません",
+    "approved": "アクセスを許可: {{n}}",
+    "denied": "リクエストを拒否: {{n}}"
   }
 }

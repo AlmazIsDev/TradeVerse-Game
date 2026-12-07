@@ -1604,3 +1604,68 @@ export {
   startTokenRefresh,
   stopTokenRefresh,
 }
+
+// ── Миры (доп-миры с ускоренным временем, см. backend/worlds.py) ────────────
+
+/** Открытые миры для экрана входа (без авторизации). */
+export async function fetchWorlds() {
+  return request('/api/worlds/active')
+}
+
+/** Вход в мир существующим аккаунтом: возвращает мировой token/refresh_token. */
+export async function enterWorld(number, { username, password }) {
+  return request(`/api/worlds/${number}/enter`, {
+    method: 'POST', body: JSON.stringify({ username, password }),
+  })
+}
+
+/** Регистрация сразу в мир (создаёт и основной аккаунт). */
+export async function registerIntoWorld(number, { username, password }) {
+  return request(`/api/worlds/${number}/register`, {
+    method: 'POST', body: JSON.stringify({ username, password }),
+  })
+}
+
+/** Вывод суммы из мира в основной аккаунт по курсу 1:scale. */
+export async function withdrawFromWorld(number, amount) {
+  return request(`/api/worlds/${number}/withdraw`, {
+    method: 'POST', body: JSON.stringify({ amount }),
+  })
+}
+
+/** Админка: список всех миров. */
+export async function adminListWorlds() {
+  return request('/api/admin/worlds')
+}
+
+export async function adminCreateWorld(body) {
+  return request('/api/admin/worlds', { method: 'POST', body: JSON.stringify(body) })
+}
+
+export async function adminUpdateWorld(number, body) {
+  return request(`/api/admin/worlds/${number}`, { method: 'PATCH', body: JSON.stringify(body) })
+}
+
+export async function adminDeleteWorld(number) {
+  return request(`/api/admin/worlds/${number}`, { method: 'DELETE' })
+}
+
+/** Заявка на доступ к приватному миру. */
+export async function requestWorldAccess(number, { username, password }) {
+  return request(`/api/worlds/${number}/request-access`, {
+    method: 'POST', body: JSON.stringify({ username, password }),
+  })
+}
+
+/** Админка: pending-заявки доступа в мир. */
+export async function adminListWorldAccess(number) {
+  return request(`/api/admin/worlds/${number}/access-requests`)
+}
+
+export async function adminApproveWorldAccess(number, username) {
+  return request(`/api/admin/worlds/${number}/access-requests/${encodeURIComponent(username)}/approve`, { method: 'POST' })
+}
+
+export async function adminDenyWorldAccess(number, username) {
+  return request(`/api/admin/worlds/${number}/access-requests/${encodeURIComponent(username)}/deny`, { method: 'POST' })
+}

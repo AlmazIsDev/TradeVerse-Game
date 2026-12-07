@@ -37,6 +37,7 @@ from auth import (
     create_refresh_token,
     use_refresh_token,
     delete_refresh_token,
+    refresh_token_world,
     username_taken,
     username_pattern,
 )
@@ -120,7 +121,6 @@ from schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db = get_db()
-    await db.users.create_index("username", unique=True)
     await db.stocks.create_index("symbol", unique=True)
     await db.app_config.create_index("key", unique=True)
     await db.admin_action_logs.create_index([("createdAt", -1)])
@@ -138,6 +138,8 @@ async def lifespan(app: FastAPI):
     await db.transactions.create_index([("timestamp", 1), ("userId", 1), ("direction", 1), ("amount", 1)])
     await db.analytics.create_index("userId")
     await db.leaderboard.create_index("profit")
+    await db.world_access.create_index([("world", 1), ("username", 1)], unique=True)
+    await db.world_access.create_index([("world", 1), ("status", 1)])
     await ensure_promo_indexes(db)
     await db.crypto_assets.create_index("symbol", unique=True)
     await db.crypto_holdings.create_index([("userId", 1), ("symbol", 1)], unique=True)
@@ -248,6 +250,53 @@ async def access_log_with_timing(request: Request, call_next):
 # Увирикний access-лог дублирует middleware выше, но без таймингов.
 logging.getLogger("uvicorn.access").disabled = True
 
+
+# ── Доп-миры: контекст запроса ───────────────────────────────────────────────
+
+
+@app.middleware("http")
+async def worlds_context(request: Request, call_next):
+    """Активирует мир по claim "world" из JWT: подменяет зависимость get_db на
+    БД мира и включает ускоренное время. Без токена (или без claim) — основной
+    мир, поведение не меняется."""
+    from auth import decode_access_token
+    from fastapi.security import HTTPAuthorizationCredentials
+    import worlds as worlds_module
+
+    world_number: int | None = None
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        try:
+            payload = decode_access_token(auth_header[7:].strip())
+            raw = payload.get("world")
+            if raw is not None:
+                world_number = int(raw)
+        except Exception:
+            world_number = None  # битый/чужой токен — обычные эндпоинты сами вернут 401
+
+    token = None
+    try:
+        if world_number is not None:
+            token, wdb = await worlds_module.enter_request_world(get_db(), world_number)
+            request.state.world_db = wdb
+        return await call_next(request)
+    finally:
+        if token is not None:
+            worlds_module.reset_active_world(token)
+
+
+# Подмена зависимости get_db: все роутеры через Depends(get_db) получают БД
+# активного мира (request.state.world_db ставит worlds_context) или основную.
+# Motor-объекты запрещают bool() — сравнение с None, не `or`.
+async def _world_aware_db(request: Request) -> AsyncIOMotorDatabase:
+    wdb = getattr(request.state, "world_db", None)
+    if wdb is None:
+        return get_db()
+    return wdb
+
+
+app.dependency_overrides[get_db] = _world_aware_db
+
 # Роутеры модулей
 app.include_router(economy_router)
 app.include_router(bank_credit_router)
@@ -285,6 +334,10 @@ app.include_router(support_router)
 app.include_router(support_admin_router)
 app.include_router(support_bug_router)
 app.include_router(clicker_router)
+
+from worlds import router as worlds_router, admin_router as worlds_admin_router
+app.include_router(worlds_router)
+app.include_router(worlds_admin_router)
 from clicker import admin_router as clicker_admin_router
 app.include_router(clicker_admin_router)
 
@@ -476,12 +529,35 @@ async def refresh_tokens(
     запросах с одним и тем же refresh-токеном (например, две открытые вкладки)
     ротацию совершит только один из них, а не оба.
     """
+    # Мировой refresh-токен ("w<N>_...") ищется в базе мира: пользователь и
+    # новая сессия живут там, access-токен должен сохранить claim world.
+    world_number = refresh_token_world(body.refresh_token)
+    if world_number is not None:
+        import worlds as worlds_module
+        wdoc = await worlds_module.world_doc(get_db(), world_number)
+        if wdoc is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Мир не найден")
+        db = worlds_module.world_db(world_number)
+
     doc = await use_refresh_token(db, body.refresh_token)
     if not doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Недействительный или истёкший refresh-токен",
         )
+
+    if world_number is not None:
+        user = await db.users.find_one({"_id": doc["user_id"]})
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Пользователь не найден")
+        token = create_access_token({
+            "sub": str(user["_id"]),
+            "username": user["username"],
+            "role": user.get("role", "user"),
+            "world": world_number,
+        })
+        new_refresh = await create_refresh_token(db, user["_id"], world_number=world_number)
+        return {"token": token, "refresh_token": new_refresh}
 
     user = await db.users.find_one({"_id": doc["user_id"]})
     if not user:
@@ -505,6 +581,10 @@ async def logout(
 
     Не требует валидного access-токена: пользователь может выходить с истёкшим.
     """
+    world_number = refresh_token_world(body.refresh_token)
+    if world_number is not None:
+        import worlds as worlds_module
+        db = worlds_module.world_db(world_number)
     await delete_refresh_token(db, body.refresh_token)
     return {"message": "Выход выполнен"}
 

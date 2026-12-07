@@ -51,6 +51,9 @@ i18n.use(initReactI18next).init({
 if (pendingLocale) {
   pendingLocale.then(m => {
     i18n.addResourceBundle(initialLanguage, 'translation', m.default, true, true);
+    // addResourceBundle не триггерит re-render: без события первый рендер
+    // остаётся на английском fallback-е, хотя lng уже нужный.
+    i18n.emit('languageChanged', initialLanguage);
   });
 }
 

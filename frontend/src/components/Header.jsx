@@ -5,6 +5,7 @@ import {
   toggleCardVisibility, fetchCurrentUser, getUserLevel,
   fetchNotifications, markNotificationRead, markAllNotificationsRead,
   acceptInvite, declineInvite, acceptApplication, declineApplication,
+  withdrawFromWorld,
 } from '../services/api'
 import ProfileCard from './ProfileCard'
 import StatusBadge from './StatusBadge'
@@ -499,6 +500,9 @@ function Header({ user, balance, tokens = 0, onLogout, onOpenSettings }) {
           )}
           <StatusBadge user={user || storedUser} size={12} />
         </button>
+        {(user?.world || storedUser?.world) && (
+          <WorldBadge world={user?.world || storedUser?.world} name={user?.world_name || storedUser?.world_name} onWithdraw={() => window.location.reload()} />
+        )}
         {localStorage.getItem('admin_return_token') && (
           <button className="header-icon-btn" title={t('header.returnToAdmin')} onClick={returnFromImpersonation}>
             <Undo2 size={20} />
@@ -513,3 +517,100 @@ function Header({ user, balance, tokens = 0, onLogout, onOpenSettings }) {
 }
 
 export default Header
+
+/** Плашка «вы в доп-мире N»: окно вывода суммы в основной аккаунт по курсу scale. */
+function WorldBadge({ world, name, onWithdraw }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [balance, setBalance] = useState(null)
+  const [scale, setScale] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+
+  const openModal = () => {
+    setMsg(null)
+    setAmount('')
+    setOpen(true)
+    // Свежий баланс мира: пропс balance шапки — из основной сессии.
+    fetchCurrentUser().then(d => setBalance(d.balance)).catch(() => {})
+    try {
+      const stored = JSON.parse(localStorage.getItem('tradeverse_user') || '{}')
+      if (stored.world_scale) setScale(stored.world_scale)
+    } catch { /* ignore */ }
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const value = parseFloat(String(amount).replace(',', '.'))
+    if (!value || value <= 0) {
+      setMsg(t('world.enterAmount', 'Введите сумму'))
+      return
+    }
+    setBusy(true)
+    setMsg(null)
+    try {
+      const res = await withdrawFromWorld(world, value)
+      setMsg(t('world.withdrawn', 'Выведено: {{amount}} $ ×{{scale}} → {{payout}} $', {
+        amount: res.withdrawn, scale: res.scale, payout: res.payout,
+      }))
+      setAmount('')
+      setTimeout(onWithdraw, 1500)
+    } catch (err) {
+      setMsg(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const num = parseFloat(String(amount).replace(',', '.')) || 0
+  const payout = scale ? num / scale : null
+
+  return (
+    <div className="world-badge" title={t('world.badgeTitle', 'Вы в доп-мире: время идёт быстрее')}>
+      🌍 <span className="world-badge-name">{name || `#${world}`}</span>
+      <button type="button" className="world-withdraw-btn" onClick={openModal}>
+        {t('world.withdraw', 'Вывести')}
+      </button>
+      {open && (
+        <div className="world-modal-overlay" onClick={() => !busy && setOpen(false)}>
+          <div className="world-modal" onClick={e => e.stopPropagation()}>
+            <h3>🌍 {t('world.modalTitle', 'Вывод из мира')} {name ? `«${name}»` : `#${world}`}</h3>
+            <p className="world-modal-rate">
+              {t('world.modalRate', 'Курс: 1 $ из мира = {{scale}} $ в основной аккаунт', { scale: scale ?? '?' })}
+              {balance != null && <> · {t('world.inWorld', 'в мире')}: <b>{formatMoney(balance)} $</b></>}
+            </p>
+            <form onSubmit={submit}>
+              <input
+                type="text"
+                inputMode="decimal"
+                className="world-modal-input"
+                placeholder={t('world.amountPh', 'Сколько вывести')}
+                value={amount}
+                autoFocus
+                onChange={e => { setAmount(e.target.value); setMsg(null) }}
+              />
+              {payout != null && payout > 0 && (
+                <div className="world-modal-payout">→ {formatMoney(payout)} $</div>
+              )}
+              {balance != null && balance > 0 && (
+                <button type="button" className="world-modal-all" onClick={() => setAmount(String(balance))}>
+                  {t('world.all', 'Всё')}
+                </button>
+              )}
+              {msg && <div className="world-modal-msg">{msg}</div>}
+              <div className="world-modal-actions">
+                <button type="button" className="world-modal-cancel" onClick={() => setOpen(false)} disabled={busy}>
+                  {t('common.cancel', 'Отмена')}
+                </button>
+                <button type="submit" className="world-modal-go" disabled={busy || !(num > 0)}>
+                  {busy ? t('common.loading') : t('world.withdraw', 'Вывести')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

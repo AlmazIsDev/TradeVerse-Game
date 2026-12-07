@@ -3,20 +3,33 @@ import os
 import secrets
 
 import bcrypt
+import pymongo
 from database import get_db, get_stocks_collection, get_app_config_collection, delete_stock_by_symbol
 from ledger import adjust_balance
 
 
-async def init():
-    db = get_db()
+async def init(db=None, seed_admin: bool = True):
+    db = db if db is not None else get_db()
 
-    # Create indexes
-    await db.users.create_index("username", unique=True)
+    # Create indexes. Уникальный индекс с collation strength=2 — единственная
+    # защита от гонки двух одинаковых регистраций (проверка кодом в auth.
+    # username_taken её не закрывает) и от дублей "Vasya"/"vasya" в принципе.
+    # Старый безколлационный username_1 (если был) дропаем — Mongo не позволяет
+    # заменить индекс с тем же автоназванием, но другой collation.
+    existing = await db.users.index_information()
+    if "username_1" in existing:
+        await db.users.drop_index("username_1")
+    await db.users.create_index(
+        [("username", pymongo.ASCENDING)],
+        name="username_ci",
+        unique=True,
+        collation={"locale": "en", "strength": 2},
+    )
     await db.stocks.create_index("symbol", unique=True)
     await db.app_config.create_index("key", unique=True)
 
-    # Create default admin user
-    existing_admin = await db.users.find_one({"username": "admin"})
+    # Create default admin user (только в основной базе — в мирах админов нет)
+    existing_admin = await db.users.find_one({"username": "admin"}) if seed_admin else True
     if not existing_admin:
         admin_password = os.getenv("ADMIN_PASSWORD")
         generated = admin_password is None

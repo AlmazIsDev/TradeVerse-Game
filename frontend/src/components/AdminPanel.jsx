@@ -19,13 +19,14 @@ import CityRoofAdmin from './CityRoofAdmin'
 import { formatCompact } from './TransactionsPanel'
 import { useApiOnMount } from '../hooks/useApi'
 import EconomyAdmin from './EconomyAdmin'
+import WorldsAdmin from './WorldsAdmin'
 import UserPropertyModal from './UserPropertyModal'
 import PriceHistoryEditor from './PriceHistoryEditor'
 import {
   Plus, Trash2, Edit3, Save, X, Settings, Users, ArrowLeftRight, Ticket,
   Package, ChevronDown, ChevronUp, ShieldAlert, Sliders, Activity, Search, DollarSign, RefreshCw, Briefcase, EyeOff,
   Database, Coins, ChevronLeft, ChevronRight, Bot, KeyRound, LogOut, LogIn, Gavel, Megaphone, LifeBuoy, Bug,
-  Building2,
+  Building2, Globe2,
 } from 'lucide-react'
 import Tooltip from './Tooltip'
 import PriceEditorTab from './PriceEditorTab'
@@ -1073,6 +1074,7 @@ function AdminPanelContent({ user, onClose }) {
     { id: 'transactions', perm: 'transactions_view', label: t('admin.transactions'), icon: ArrowLeftRight },
     { id: 'broadcast', perm: 'broadcast', label: t('admin.broadcast.title'), icon: Megaphone },
     { id: 'economy', perm: 'economy_view', label: t('econ.tab'), icon: Activity },
+    { id: 'worlds', perm: 'config', label: t('worldsAdmin.title', 'Миры'), icon: Globe2 },
     { id: 'promos', perm: 'promo_codes', label: t('admin.promos.title', 'Промокоды'), icon: Ticket },
     { id: 'cityroof', perm: 'users_view', label: t('admin.cityroof.title'), icon: Building2 },
     { id: 'config', perm: 'config', label: t('admin.config'), icon: Settings },
@@ -1111,6 +1113,8 @@ function AdminPanelContent({ user, onClose }) {
         {loading && activeSection !== 'economy' && <div className="loading-state"><div className="spinner" /><p>{t('common.loading')}</p></div>}
 
         {activeSection === 'economy' && <EconomyAdmin canEditConfig={can('economy_config')} />}
+
+        {!loading && activeSection === 'worlds' && <WorldsAdmin toast={toast} />}
 
         {!loading && activeSection === 'stocks' && (
           <div>

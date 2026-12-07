@@ -3440,19 +3440,74 @@
         "desc": "CГіmo funciona una granja y por quГ© importa la minerГ­a.",
         "steps": [
           {
-            "title": "QuГ© es la minerГ­a",
-            "text": "La minerГ­a consiste en producir criptomonedas con ordenadores. Una granja usa hardware y gana monedas.",
-            "task": "Abre la pestaГ±a MinerГ­a y mira tus granjas."
+            "title": "Paso 1. Cómo funciona la minería",
+            "text": "La granja resuelve tareas computacionales y recibe monedas. Los ingresos = hash rate × cuota en la red × cotización de la moneda. De ahí se restan la electricidad y el salario de la IA; el resto es tu beneficio. La granja vive solo en el sótano de una casa, y cada una tiene su chasis y su ranura.",
+            "task": "Abre la pestaña Minería en el menú lateral: verás la pantalla de selección de casa."
           },
           {
-            "title": "Hardware para una granja",
-            "text": "Para que una granja funcione, aГ±ades tarjetas grГЎficas y otros componentes. Sin hardware la minerГ­a no arranca.",
-            "task": "Compra al menos un componente de minerГ­a en la Tienda."
+            "title": "Paso 2. Casa con sótano",
+            "text": "La minería solo está permitida en sótanos. El campo «Sótano (ranuras de chasis)» muestra cuántas granjas caben en la casa, «Ocupadas por granjas» — cuántas ranuras ya están en uso, «Libres» — cuántas quedan. Una casa sin sótano no sirve.",
+            "task": "Abre «Mercado» → inmuebles y comprueba que tienes una casa con sótano mayor de 0."
           },
           {
-            "title": "Iniciar la minerГ­a",
-            "text": "Cuando una granja estГЎ lista, puedes encenderla. La granja empieza a ganar monedas.",
-            "task": "Inicia la minerГ­a en tu granja."
+            "title": "Paso 3. Elegir casa y abrir las ranuras",
+            "text": "En la pantalla «Elige una casa para minar» pulsa la tarjeta de la casa deseada: se abrirá la cuadrícula de ranuras del sótano. Una ranura vacía muestra «Vacío / Crear granja»; una ocupada, el nombre de la granja y su estado.",
+            "task": "Abre la tarjeta de tu casa y mira la cuadrícula de ranuras."
+          },
+          {
+            "title": "Paso 4. Crear una granja",
+            "text": "Pulsa una ranura vacía: se abrirá la ventana de creación donde se define el nombre («Nombre de la granja»). Si hay muchas ranuras, el botón «Rellenar ranuras libres» crea granjas en lote, y en la pantalla principal está «Crear granjas en todas las casas».",
+            "task": "Crea una granja en una ranura vacía; tras crearla se abrirá su tarjeta."
+          },
+          {
+            "title": "Paso 5. Comprar componentes por categorías",
+            "text": "En la tarjeta de la granja, el bloque «Montaje de la granja» contiene todas las categorías. Las obligatorias están marcadas con asterisco en la ayuda «* — obligatorias»: placa base, CPU, fuente, RAM, SSD, refrigeración y al menos una tarjeta gráfica. El chasis o rack define el número de puestos; ventiladores y SAI son extras útiles.",
+            "task": "Compra en la Tienda al menos un componente de cada categoría obligatoria."
+          },
+          {
+            "title": "Paso 6. Instalar el hardware en la granja",
+            "text": "En el bloque «Montaje de la granja» pulsa «+ Añadir componente» en la categoría deseada y elige el artículo del inventario: la lista muestra la cantidad (×N) y las características. El orden importa: primero chasis/rack, luego placa base, porque son las ranuras de GPU las que ella define. Si no hay espacio, el bloque avisará «No hay puestos libres» o «No hay ranuras libres en la placa base».",
+            "task": "Instala todos los componentes obligatorios: mientras la granja no esté montada, verás «Granja aún no montada» en lugar de indicadores."
+          },
+          {
+            "title": "Paso 7. Comprobar la potencia de la fuente e indicadores",
+            "text": "Tras el montaje aparecen las baldosas: «Hash rate», «Consumo», «Temperatura», «Estado», «Ingresos/h», «Electricidad/h», «Beneficio neto/h». La granja también muestra la eficiencia «CPU→GPU», «RAM», «SSD», «Red»: el punto débil recorta los ingresos.",
+            "task": "Abre la granja montada y compara «Ingresos/h» y «Electricidad/h»: el beneficio neto debe ser positivo."
+          },
+          {
+            "title": "Paso 8. Elegir moneda",
+            "text": "En la lista «Elegir moneda» cada moneda indica su cotización. La ayuda «La IA recomienda» propone la moneda más rentable para tu granja concreta: las granjas débiles se inclinan por monedas baratas, las potentes por caras. Una moneda cara exige más RAM para el DAG.",
+            "task": "Elige una moneda (puede ser la que recomienda la IA)."
+          },
+          {
+            "title": "Paso 9. Iniciar la minería",
+            "text": "El botón ▶ «Iniciar minería» solo está disponible para granjas montadas. Tras el arranque el estado cambia a «Minando», y el botón ▶ se convierte en ■ «Detener». Los ingresos se acreditan por ticks, incluso offline.",
+            "task": "Inicia la granja y comprueba que el estado es «Minando»."
+          },
+          {
+            "title": "Paso 10. Electricidad y cuenta de la granja",
+            "text": "La electricidad se cobra de la cuenta «Electricidad» (pestaña «Banco»); el salario y las reparaciones, de la cuenta principal. Si no hay fondos, la granja se apaga y acumula «Deuda de electricidad»: hasta pagarla, la IA no la reiniciará y no llegarán notificaciones.",
+            "task": "Abre «Banco» → cuenta «Electricidad» y asegúrate de que hay fondos para las granjas."
+          },
+          {
+            "title": "Paso 11. Overclock y desgaste",
+            "text": "El deslizador «Overclock» va de 0.8x a 1.5x: sube los ingresos pero aumenta linealmente el consumo, la temperatura y el desgaste. La comprobación de la fuente no permitirá hacer overclock si no hay potencia suficiente. Vigila la baldosa «Temperatura»: por encima del umbral el desgaste crece rápido.",
+            "task": "Pon el overclock a 1.2x y mira cómo cambian «Ingresos/h», «Consumo» y «Beneficio neto/h»."
+          },
+          {
+            "title": "Paso 12. Reparación, refrigeración y líquido",
+            "text": "El botón «Reparar ($precio)» restaura el «Estado» al 100% y cuesta una fracción del precio del hardware. El «Líquido refrigerante» (0/4) baja la temperatura un 25% durante 12 horas: el botón «Rellenar» consume un bidón del inventario.",
+            "task": "Comprueba el coste de reparación de tu granja y los bidones de líquido refrigerante en el inventario."
+          },
+          {
+            "title": "Paso 13. Administrador IA",
+            "text": "El botón «Contratar IA» solo está disponible para granjas montadas. El administrador elige la moneda, repara y reinicia la granja, pero cobra salario por hora. Nivel hasta 5: baja la temperatura y sube el umbral de mantenimiento. En los ajustes de IA hay interruptores «Auto-reparación», «Auto-elección de moneda» y «Auto-reinicio».",
+            "task": "Abre el bloque «Administrador IA» y estudia las condiciones de contratación y los ajustes de autonomía."
+          },
+          {
+            "title": "Paso 14. Escalado y estadísticas",
+            "text": "El botón «Gestión masiva de granjas» abre el modo bulk: arranque/parada/reparación en lote, auto-montaje con los componentes elegidos, ajustes de IA y overclock unificados. Los resultados se ven en «Estadísticas de minería»: monedas minadas, minado ($), total ganado y beneficio por hora.",
+            "task": "Abre «Gestión masiva de granjas» y comprueba qué acciones están disponibles para tus granjas."
           }
         ]
       },
@@ -3461,19 +3516,29 @@
         "desc": "QuГ© son las acciones y cГіmo suben o bajan.",
         "steps": [
           {
-            "title": "QuГ© es una acciГіn",
-            "text": "Una acciГіn es una pequeГ±a parte de una empresa. Si la empresa crece, su precio tambiГ©n puede crecer.",
-            "task": "Abre la pestaГ±a Acciones y elige cualquier empresa."
+            "title": "Paso 1. Qué es una acción",
+            "text": "Una acción es una participación en una empresa. Su precio cambia con las operaciones de los jugadores y los eventos del mercado, así que el beneficio del trader es la diferencia entre el precio de compra y de venta.",
+            "task": "Abre la sección «Acciones» y busca cualquier empresa mediante la búsqueda o la ordenación."
           },
           {
-            "title": "Comprar una acciГіn",
-            "text": "Puedes comprar una acciГіn con dinero de tu cuenta. AsГ­ pasas a poseer una parte de la empresa.",
-            "task": "Compra 1 acciГіn."
+            "title": "Paso 2. Estudiar la tarjeta y el gráfico",
+            "text": "En la tarjeta se ven el precio, la variación de 24 horas, la capitalización, el volumen de negociación, la liquidez, la analítica y la previsión. Cuanto menor es la liquidez, más tu orden desplaza el precio al ejecutarse.",
+            "task": "Abre la tarjeta de una acción y mira su gráfico, liquidez y analítica."
           },
           {
-            "title": "Cartera",
-            "text": "Todas las acciones compradas van a tu cartera. AllГ­ puedes ver cuГЎnto valen ahora.",
-            "task": "Abre tu cartera y busca la acciГіn que compraste."
+            "title": "Paso 3. Comprar acciones",
+            "text": "En la ventana de operación se ve el precio de ejecución con el impacto del volumen y la comisión. El total ya los incluye, así que compáralo con tu saldo.",
+            "task": "Compra 1 acción de cualquier empresa."
+          },
+          {
+            "title": "Paso 4. Cartera y seguimiento de la posición",
+            "text": "Las acciones compradas van a la cartera: precio medio de entrada, valor de la posición y beneficio o pérdida no realizada. Es el punto de control del resultado.",
+            "task": "Abre «Acciones» y comprueba que la acción comprada aparece en tu cartera."
+          },
+          {
+            "title": "Paso 5. Vender y fijar el resultado",
+            "text": "La venta devuelve el dinero a la cuenta principal. La comisión se cobra en cada operación, y una orden grande puede ejecutarse a peor precio: divide los volúmenes grandes en partes.",
+            "task": "Vende parte o todas las acciones de la cartera."
           }
         ]
       },
@@ -3482,19 +3547,29 @@
         "desc": "CГіmo comprar y conservar criptomonedas.",
         "steps": [
           {
-            "title": "QuГ© es una criptomoneda",
-            "text": "Una criptomoneda es dinero digital. Su precio puede cambiar rГЎpidamente.",
-            "task": "Abre la pestaГ±a Criptomonedas y mira el mercado."
+            "title": "Paso 1. Qué es la criptomoneda",
+            "text": "Las criptomonedas son monedas digitales que se negocian en el mercado. La volatilidad aquí es mayor que en las acciones, así que los precios cambian más rápido.",
+            "task": "Abre la sección «Cripto» y estudia la lista de monedas, sus precios y variación de 24 horas."
           },
           {
-            "title": "Comprar una moneda",
-            "text": "Puedes comprar una moneda con dinero de tu cuenta. Una buena compra puede rentar cuando el precio sube.",
-            "task": "Compra cualquier criptomoneda."
+            "title": "Paso 2. Abrir la cuenta cripto",
+            "text": "Sin cuenta cripto no se puede negociar. Tras abrirla tendrás una dirección de cartera a la que otros jugadores pueden enviarte monedas.",
+            "task": "Abre la cuenta cripto en la pestaña «Cripto»."
           },
           {
-            "title": "Cuenta cripto",
-            "text": "Todas tus monedas se guardan en una cuenta cripto. AllГ­ puedes ver cuГЎntas monedas tienes.",
-            "task": "Abre tu cuenta cripto y comprueba tus monedas."
+            "title": "Paso 3. Comprar una moneda",
+            "text": "En la ventana de operación comprueba el precio de ejecución y la comisión. Cuanto más barata la entrada, mayor el beneficio si sube la cotización, pero también el riesgo de caída.",
+            "task": "Compra cualquier criptomoneda por una suma pequeña."
+          },
+          {
+            "title": "Paso 4. Comprobar la cartera",
+            "text": "Las monedas compradas se muestran en «Mis activos» en la pestaña cripto: precio medio de entrada, valor de la posición y resultado actual.",
+            "task": "Comprueba que la moneda comprada aparece en tus activos."
+          },
+          {
+            "title": "Paso 5. Transferencia entre jugadores",
+            "text": "Las monedas se pueden enviar a otro jugador por dirección de cartera o apodo. La transferencia requiere confirmación, y a la suma se añade la comisión de red: 1% del importe.",
+            "task": "Abre el formulario de transferencia por cartera y revisa los campos y la comisión (no es necesario enviar)."
           }
         ]
       },
@@ -3503,22 +3578,174 @@
         "desc": "CГіmo funcionan tu negocio y tu empresa.",
         "steps": [
           {
-            "title": "QuГ© es un negocio",
-            "text": "Un negocio es una empresa que genera dinero. Puedes comprarlo o crearlo.",
-            "task": "Abre la pestaГ±a Mis negocios y revisa tus activos."
+            "title": "Paso 1. Qué es un negocio",
+            "text": "Un negocio es una empresa que genera ingresos regulares. Los negocios se compran en el mercado; parte de los ingresos se lleva en forma de impuestos y mantenimiento.",
+            "task": "Abre «Mis negocios» y estudia tus activos (o el mercado de negocios)."
           },
           {
-            "title": "Tu empresa",
-            "text": "Una empresa agrupa negocios y empleados. Tiene su propio presupuesto.",
-            "task": "Abre la pestaГ±a Mi empresa."
+            "title": "Paso 2. Comprar u obtener un negocio",
+            "text": "Los negocios se venden en el mercado, se compran y venden entre jugadores en el Mercado Central y se adjudican en subasta. En la tarjeta se indican los ingresos por hora, el mantenimiento y el impuesto.",
+            "task": "Mira la tarjeta de cualquier negocio: ingresos por hora, mantenimiento, impuesto."
           },
           {
-            "title": "Negocios de otros jugadores",
-            "text": "La pestaГ±a Negocios de jugadores muestra las empresas de otros estudiantes. Puedes comparar tus resultados.",
-            "task": "Abre la pestaГ±a Negocios de jugadores y mira cualquier negocio."
+            "title": "Paso 3. Tu propia empresa",
+            "text": "La empresa es una envoltura jurídica para negocios y activos: tiene presupuesto propio, empleados con roles y permisos, salarios. El registro cuesta una cuota fija.",
+            "task": "Abre «Mi Empresa» y mira las condiciones de creación."
+          },
+          {
+            "title": "Paso 4. Crear la empresa",
+            "text": "Paga la cuota, inventa un nombre y la empresa queda creada. Después puedes reponer el presupuesto, contratar empleados, transferirle activos y configurar la recepción de solicitudes.",
+            "task": "Crea tu empresa (o envía una solicitud a una existente)."
+          },
+          {
+            "title": "Paso 5. Empleados y roles",
+            "text": "El rol define la contribución del empleado a los ingresos de la empresa: cuanto mayor el rol, mayor el bono. Los roles también reciben permisos: finanzas, empleados, activos. Los salarios se pagan del presupuesto de la empresa.",
+            "task": "Invita a un jugador o asigna un rol con salario en tu empresa."
+          },
+          {
+            "title": "Paso 6. Ingresos y presupuesto de la empresa",
+            "text": "Los ingresos de la empresa vienen solo de sus activos. El beneficio se acumula en el presupuesto y cuenta en tu capital. Salarios y cuotas se cobran del presupuesto: vigila que no se quede en negativo.",
+            "task": "Repon el presupuesto de la empresa y recoge el beneficio acumulado."
+          },
+          {
+            "title": "Paso 7. Negocios de otros jugadores",
+            "text": "En «Negocios de jugadores» están las vitrinas de las tiendas de otros jugadores: puedes comprar sus productos y comparar tus resultados con los de la competencia.",
+            "task": "Abre «Negocios de jugadores» y mira cualquier tienda."
+          }
+        ]
+      },
+      "realestate": {
+        "name": "Inmobiliaria",
+        "desc": "Guía paso a paso: compra, alquiler y mejoras.",
+        "steps": [
+          {
+            "title": "Paso 1. Qué es la inmobiliaria",
+            "text": "La propiedad es un activo a largo plazo. Casas y pisos generan ingresos por hora que dependen del tipo, la rareza y el nivel de mejora. Parte de los ingresos se comen el impuesto y el mantenimiento.",
+            "task": "Abre «Mercado» y cambia a la pestaña de inmuebles."
+          },
+          {
+            "title": "Paso 2. Leer las propiedades del objeto",
+            "text": "En la tarjeta se indican el precio, los ingresos por hora, el impuesto, el mantenimiento, la rareza, el número de habitaciones y la capacidad del sótano. El sótano importa no solo para los ingresos: sin él no se pueden colocar granjas de minería.",
+            "task": "Abre la tarjeta de una casa y encuentra los ingresos por hora, el impuesto y la capacidad del sótano."
+          },
+          {
+            "title": "Paso 3. Comparar y comprar",
+            "text": "El retorno se calcula como precio ÷ beneficio neto por hora. Los objetos caros dan más ingresos absolutos pero tardan más en amortizarse. Al comprar, la suma se cobra de la cuenta principal.",
+            "task": "Compra un inmueble (puede ser el más barato, para practicar)."
+          },
+          {
+            "title": "Paso 4. Encontrar el activo en la cartera",
+            "text": "El objeto comprado aparece en «Mis propiedades»: ahí se ven el estado, los ingresos acumulados, los botones de mejora, venta, transferencia a la empresa y alquiler.",
+            "task": "Abre «Mis propiedades» y encuentra el objeto comprado."
+          },
+          {
+            "title": "Paso 5. Recoger los ingresos acumulados",
+            "text": "Los ingresos se acumulan y se pueden recoger manualmente con «Recoger» o de todos los objetos a la vez con «Recoger todos los beneficios». El ingreso acumulado se ve en la tarjeta del objeto.",
+            "task": "Abre «Mis propiedades» y mira cuánto ingreso se ha acumulado."
+          },
+          {
+            "title": "Paso 6. Mejora del objeto",
+            "text": "La mejora sube los ingresos por hora pero cuesta dinero. En la ventana de mejora se ven los niveles elegidos, su coste total y la amortización aproximada.",
+            "task": "Abre la ventana de mejora y estudia el coste y la amortización (no es necesario comprar)."
+          },
+          {
+            "title": "Paso 7. Alquilar el objeto",
+            "text": "El alquiler es ingreso sin tu participación: el inquilino aparece aleatoriamente en 1–48 horas, y el dinero llega al terminar el plazo. La tarifa de alquiler depende del precio del objeto.",
+            "task": "Abre la ventana de alquiler y mira la tarifa por hora y las opciones de plazo."
+          },
+          {
+            "title": "Paso 8. Venta y transferencia a la empresa",
+            "text": "El objeto se puede vender (se devuelve parte del valor) o transferir a la empresa: entonces los ingresos van al presupuesto de la empresa. La transferencia es irreversible, así que comprueba a quién la haces.",
+            "task": "Abre el menú de acciones del objeto y estudia las opciones «Vender» y «Transferir a la empresa»."
+          }
+        ]
+      },
+      "banking": {
+        "name": "Banco y finanzas",
+        "desc": "Guía paso a paso: transferencias, créditos, depósitos y préstamos.",
+        "steps": [
+          {
+            "title": "Paso 1. Qué hay en el banco",
+            "text": "El banco reúne las operaciones monetarias principales: transferencias a jugadores, créditos del banco, depósitos, préstamos P2P entre jugadores, subastas de bienes embargados y donaciones.",
+            "task": "Abre «Banco» y estudia los bloques disponibles."
+          },
+          {
+            "title": "Paso 2. Saldo e historial de operaciones",
+            "text": "En la pestaña del banco se ven la cuenta principal, el saldo y el historial de operaciones. Toda operación del juego pasa por las cuentas, así que el historial es la forma fiable de saber adónde fue el dinero.",
+            "task": "Abre el historial y encuentra al menos una de tus últimas operaciones."
+          },
+          {
+            "title": "Paso 3. Transferencia a un jugador",
+            "text": "La transferencia se envía por apodo o número de tarjeta del destinatario y puede llevar un comentario. No puedes transferirte a ti mismo. Una transferencia a la bolsa o a otro jugador queda registrada en el historial.",
+            "task": "Abre la ventana de transferencia y rellena destinatario y suma (no es necesario enviar)."
+          },
+          {
+            "title": "Paso 4. Crédito del banco",
+            "text": "El límite crediticio depende de tu capital, y la tasa, de la configuración de la economía. La deuda se devuelve por partes o anticipadamente; la deuda pendiente se refleja como obligación.",
+            "task": "Abre el bloque «Crédito» y comprueba tu límite y tasa."
+          },
+          {
+            "title": "Paso 5. Depósito",
+            "text": "El depósito es dinero que reposa en la cuenta y genera interés. Los intereses se pagan de la cuenta del Estado, así que el depósito es una forma de ganar sin riesgo, aunque con menor rentabilidad.",
+            "task": "Abre el bloque «Depósito» y mira la tasa actual."
+          },
+          {
+            "title": "Paso 6. Préstamo P2P entre jugadores",
+            "text": "P2P son préstamos entre jugadores: uno presta dinero a cambio de interés, otro lo toma. El plazo va de 7 a 21 días, y la tasa diaria la fija el autor del anuncio. Acepta solo solicitudes que realmente puedas pagar.",
+            "task": "Abre la lista de anuncios P2P y mira las tasas y plazos."
+          },
+          {
+            "title": "Paso 7. Cuenta de servicios",
+            "text": "La cuenta «Electricidad» paga el funcionamiento de tus granjas. Si no hay fondos, las granjas se apagan y acumulan deuda. La cuenta se repone desde el saldo principal.",
+            "task": "Abre el bloque de la cuenta de servicios y comprueba tu saldo y deuda."
+          }
+        ]
+      },
+      "inventory": {
+        "name": "Inventario y propiedades",
+        "desc": "Guía paso a paso: cómo registrar y vender lo que posees.",
+        "steps": [
+          {
+            "title": "Paso 1. Qué es el inventario",
+            "text": "El inventario es todo lo que posees: inmuebles (casas, negocios, coches) y hardware (componentes para granjas). Es el punto único de registro de activos.",
+            "task": "Abre la sección «Inventario»."
+          },
+          {
+            "title": "Paso 2. Página «Resumen»",
+            "text": "El resumen muestra: valor de inmuebles y hardware, ingresos por hora y la suma que se puede recoger ahora mismo. Es la mejor pantalla para valorar el capital rápidamente.",
+            "task": "Estudia la página «Resumen»: valor, ingresos por hora y suma a recoger."
+          },
+          {
+            "title": "Paso 3. Página «Inmuebles»",
+            "text": "Aquí está la lista completa de activos: alquilar, mejorar, configurar, vender o transferir a la empresa. Los ingresos por hora y la acumulación se ven en cada tarjeta.",
+            "task": "Abre «Inmuebles» y compara los ingresos por hora de dos de tus activos."
+          },
+          {
+            "title": "Paso 4. Página «Hardware»",
+            "text": "Muestra los componentes libres y los instalados en granjas (indicando en cuál). Los filtros por categoría, búsqueda y ordenación ayudan a encontrar lo necesario entre miles de unidades.",
+            "task": "Abre «Hardware» y filtra cualquier categoría."
+          },
+          {
+            "title": "Paso 5. Instalar hardware en la granja",
+            "text": "El hardware libre se puede instalar en una granja directamente desde el inventario. El hardware instalado no se puede vender: primero hay que retirarlo al inventario de la granja.",
+            "task": "Encuentra un componente libre y comprueba dónde está disponible la instalación en granja."
+          },
+          {
+            "title": "Paso 6. Vender lo innecesario",
+            "text": "El hardware libre se vende al Estado por el 65% del precio de compra o se publica en el Mercado Central a tu precio. La venta al Estado es rápida; el Mercado Central es más rentable, pero hay que esperar comprador.",
+            "task": "Abre la ventana de venta de hardware libre y compara la suma con el precio de compra."
           }
         ]
       }
+    },
+    "startTour": "Realizar el tour interactivo",
+    "industriesTitle": "Tours interactivos de sectores",
+    "levelTitle": "Cómo sube el nivel",
+    "levelText": "Tu nivel depende de la experiencia (XP). Cada 50 unidades de volumen en bolsa o cripto dan 1 XP, y los logros añaden XP extra. Pasar del nivel N al N+1 requiere N × 400 XP. El nivel desbloquea las transferencias (enviar desde el 2, recibir desde el 5) y el límite de propiedades.",
+    "optional": {
+      "title": "Aprendizaje opcional",
+      "desc": "Se abre tras completar el curso básico. Las temas se pasan en cualquier orden y con el mismo detalle, paso a paso.",
+      "locked": "Primero completa el curso básico"
     }
   },
   "tour": {
@@ -3549,19 +3776,19 @@
       },
       "bank": {
         "title": "Banco",
-        "text": "Operaciones bancarias: transferencias, ingresos, prГ©stamos y donaciones al banco estatal."
+        "text": "Operaciones bancarias: transferencias, depósitos, préstamos y donaciones al banco estatal. Puedes enviar transferencias desde el nivel 2 y recibirlas desde el nivel 5."
       },
       "stocks": {
         "title": "Acciones",
-        "text": "Compra y venta de acciones. Los precios cambian con el tiempo, asГ­ que mira el grГЎfico antes de operar."
+        "text": "Compra y venta de acciones. La comisión de la bolsa es del 0.5% en cada operación. Los precios cambian con el tiempo, así que mira el gráfico antes de operar."
       },
       "crypto": {
         "title": "Cripto",
-        "text": "Comercio de criptomonedas. Cada operaciГіn otorga experiencia (XP) y hace subir tu nivel."
+        "text": "Negociación de criptomonedas. La comisión de red es del 1% por operación. Cada $50 de volumen dan 1 XP, y pasar del nivel N al N+1 requiere N × 400 XP."
       },
       "realestate": {
         "title": "Inmuebles y mercado",
-        "text": "Compra y venta de propiedades. El nГєmero de propiedades que puedes tener crece con tu nivel."
+        "text": "Compra y venta de propiedades. El límite crece con tu nivel: 2 propiedades base más una por nivel."
       },
       "mining": {
         "title": "MinerГ­a",
@@ -3591,7 +3818,7 @@
       },
       "fee": {
         "title": "Compra y comisiГіn",
-        "text": "Indica la cantidad y confirma la compra. Se cobra una comisiГіn en cada operaciГіn, tenlo en cuenta en tus cГЎlculos."
+        "text": "Introduce la cantidad y confirma la compra. La comisión de la bolsa es del 0.5% en cada operación, tanto al comprar como al vender — tenlo en cuenta en tus cálculos."
       },
       "portfolio": {
         "title": "Cartera",
@@ -3601,11 +3828,11 @@
     "crypto": {
       "tab": {
         "title": "Criptomoneda",
-        "text": "El comercio de criptomonedas se realiza en la pestaГ±a Cripto. AquГ­ los precios son mГЎs volГЎtiles que en las acciones."
+        "text": "La negociación de criptomonedas se hace en la pestaña «Cripto». Los precios aquí son más volátiles que los de las acciones, y la comisión de red es del 1% por operación."
       },
       "xp": {
         "title": "Operaciones y experiencia",
-        "text": "Cada operaciГіn con cripto otorga XP y cuenta para los logros de criptomonedas."
+        "text": "Cada $50 de volumen en cripto dan 1 XP. Las operaciones también cuentan para los logros de criptomonedas."
       },
       "achievements": {
         "title": "Logros de cripto",
@@ -3623,7 +3850,7 @@
       },
       "limit": {
         "title": "LГ­mite de propiedades",
-        "text": "El nГєmero de propiedades estГЎ limitado por el nivel: un lГ­mite base mГЎs una propiedad por cada nivel. Sube de nivel para ampliar tu cartera."
+        "text": "El número de propiedades está limitado por nivel: 2 base más una por nivel, hasta 40. Sube de nivel para ampliar tu portafolio."
       }
     },
     "businessTour": {
@@ -3765,7 +3992,8 @@
         "title": "Paso 23. Arranque",
         "text": "Pulsa в–¶ Iniciar minerГ­a. El estado cambia a MinerГ­a en curso y los ingresos empiezan a acumularse por ticks, incluso estando desconectado. La electricidad se cobra de la cuenta Electricidad en el Banco: vigila que no se vacГ­e. Pulsa Comprobar."
       }
-    }
+    },
+    "dragHint": "Arrastrar la ventana del tour"
   },
   "clicker": {
     "title": "CLICKS · Clicador",

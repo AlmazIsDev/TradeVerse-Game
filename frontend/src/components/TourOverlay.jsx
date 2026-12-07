@@ -340,7 +340,7 @@ function TourOverlay({ startKey = 'main', onTabChange, onClose }) {
           onPointerMove={onDragMove}
           onPointerUp={onDragEnd}
           onPointerCancel={onDragEnd}
-          title="Перетащить окно обучения"
+          title={t('tour.dragHint', 'Перетащить окно обучения')}
         >
           {t('tour.progress', { current: index + 1, total: steps.length })}
         </div>

@@ -3792,7 +3792,11 @@
       "title": "Optional tutorial",
       "desc": "Unlocked after the base course. Complete the topics in any order — each is just as detailed and step by step.",
       "locked": "Finish the base course first"
-    }
+    },
+    "startTour": "Start the interactive tour",
+    "industriesTitle": "Interactive industry tours",
+    "levelTitle": "How levels grow",
+    "levelText": "Your level depends on experience (XP). Every 50 units of stock or crypto trade turnover grants 1 XP, and achievements add XP on top. Going from level N to N+1 requires N × 400 XP. Levels unlock transfers (send from level 2, receive from 5) and the property limit."
   },
   "tour": {
     "ariaLabel": "Guided tour",
@@ -3822,19 +3826,19 @@
       },
       "bank": {
         "title": "Bank",
-        "text": "Banking operations: transfers, deposits, loans and donations to the state bank."
+        "text": "Banking operations: transfers, deposits, loans and donations to the state bank. You can send transfers from level 2 and receive them from level 5."
       },
       "stocks": {
         "title": "Stocks",
-        "text": "Buying and selling shares. Prices change over time, so watch the chart before you trade."
+        "text": "Buying and selling shares. The exchange fee is 0.5% on every trade. Prices change over time, so watch the chart before you trade."
       },
       "crypto": {
         "title": "Crypto",
-        "text": "Trading cryptocurrencies. Every trade grants experience (XP) and advances your level."
+        "text": "Trading cryptocurrencies. The network fee is 1% per trade. Every $50 of turnover grants 1 XP, and going from level N to N+1 requires N × 400 XP."
       },
       "realestate": {
         "title": "Real estate and market",
-        "text": "Buying and selling properties. The number of properties you can hold grows with your level."
+        "text": "Buying and selling properties. The limit grows with your level: 2 base properties plus one per level."
       },
       "mining": {
         "title": "Mining",
@@ -3864,7 +3868,7 @@
       },
       "fee": {
         "title": "Buying and fees",
-        "text": "Enter the quantity and confirm the purchase. A fee is charged on every trade, so factor it into your calculations."
+        "text": "Enter the quantity and confirm the purchase. The exchange fee is 0.5% on every trade, both when buying and selling — factor it into your calculations."
       },
       "portfolio": {
         "title": "Portfolio",
@@ -3874,11 +3878,11 @@
     "crypto": {
       "tab": {
         "title": "Cryptocurrency",
-        "text": "Crypto trading happens on the Crypto tab. Prices here are more volatile than stocks."
+        "text": "Crypto trading happens on the Crypto tab. Prices here are more volatile than stocks, and the network fee is 1% per trade."
       },
       "xp": {
         "title": "Trades and experience",
-        "text": "Every crypto trade grants XP and counts toward crypto achievements."
+        "text": "Every $50 of crypto turnover grants 1 XP. Trades also count toward crypto achievements."
       },
       "achievements": {
         "title": "Crypto achievements",
@@ -3896,7 +3900,7 @@
       },
       "limit": {
         "title": "Property limit",
-        "text": "The number of properties is capped by level: a base limit plus one property per level. Level up to expand your portfolio."
+        "text": "The number of properties is capped by level: 2 base plus one per level, up to 40. Level up to expand your portfolio."
       }
     },
     "businessTour": {
@@ -4038,7 +4042,8 @@
         "title": "Step 23. Starting",
         "text": "Press ▶ Start mining. The status switches to Mining in progress and income starts accruing in ticks, even while you are offline. Electricity is charged from the Electricity account in the Bank: make sure it does not run dry. Press Check."
       }
-    }
+    },
+    "dragHint": "Drag the tour window"
   },
   "banned": {
     "title": "Account suspended",

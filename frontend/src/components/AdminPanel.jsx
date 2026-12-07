@@ -2047,8 +2047,7 @@ function AdminPanelContent({ user, onClose }) {
                     {f.fixed && <span className="user-role admin" title={t('adminPerms.fixedHint')}>{t('admin.fixedLevel', 'fixed L4')}</span>}
                   </div>
                   <select
-                    className="admin-input"
-                    style={{ width: 220 }}
+                    className="admin-input admin-perms-select"
                     value={f.level}
                     disabled={f.fixed}
                     onChange={e => setPerms({

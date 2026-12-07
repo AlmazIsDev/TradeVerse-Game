@@ -316,35 +316,25 @@ function TutorialTab({ onStartTour }) {
       </div>
       <p className="tutorial-subtitle">{t('tutorial.subtitle')}</p>
       <button type="button" className="submit-btn" onClick={() => onStartTour('main')}>
-        Пройти интерактивный тур
+        {t('tutorial.startTour')}
       </button>
       <div className="tutorial-overview">
         <div className="tutorial-overview-top">
-          <span className="tutorial-overview-title">Интерактивное изучение отраслей</span>
+          <span className="tutorial-overview-title">{t('tutorial.industriesTitle')}</span>
         </div>
         <div className="tutorial-overview-chips">
-          {[
-            { key: 'mining', label: 'Майнинг' },
-            { key: 'stocks', label: 'Акции' },
-            { key: 'crypto', label: 'Криптовалюта' },
-            { key: 'realestate', label: 'Недвижимость' },
-            { key: 'business', label: 'Бизнес' },
-          ].map(({ key, label }) => (
+          {['mining', 'stocks', 'crypto', 'realestate', 'business'].map(key => (
             <button key={key} type="button" className="tutorial-chip" onClick={() => onStartTour(key)}>
-              <span>{label}</span>
+              <span>{t(`tour.choices.${key}`)}</span>
             </button>
           ))}
         </div>
       </div>
       <div className="tutorial-overview">
         <div className="tutorial-overview-top">
-          <span className="tutorial-overview-title">Как растёт уровень</span>
+          <span className="tutorial-overview-title">{t('tutorial.levelTitle')}</span>
         </div>
-        <p className="tutorial-hint">
-          Уровень зависит от опыта (XP). Каждые 50 единиц оборота сделок на бирже или в крипте дают 1 XP,
-          а достижения добавляют XP сверх этого. Переход с уровня N на N+1 требует N × 400 XP.
-          Уровень открывает переводы (отправка с 2 уровня, получение с 5) и лимит недвижимости.
-        </p>
+        <p className="tutorial-hint">{t('tutorial.levelText')}</p>
       </div>
 
       <div className="tutorial-overview">

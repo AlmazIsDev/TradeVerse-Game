@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from typing import Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -321,7 +321,9 @@ def _hours_since(company: dict) -> float:
 
 
 async def _staff_factor(db, company_id: str, members: list) -> "tuple[float, list]":
-    """(staff_factor, per_member для UI); см. комментарий к ROLE_BONUSES."""
+    """(staff_factor, per_member для UI); см. комментарий к ROLE_BONUSES.
+    Сотрудник с обязанностью и проваленной сменой (company_duties.duty_factor)
+    вносит в staff_factor половину бонуса роли."""
     total = 0.0
     per_member = []
     user_ids = [m["userId"] for m in members if ObjectId.is_valid(m.get("userId", ""))]
@@ -333,9 +335,10 @@ async def _staff_factor(db, company_id: str, members: list) -> "tuple[float, lis
         )
         async for u in cursor:
             users[str(u["_id"])] = u.get("username")
+    from company_duties import duty_factor
     for m in members:
         role = m.get("role", "worker")
-        bonus = ROLE_BONUSES.get(role, DEFAULT_ROLE_BONUS)
+        bonus = ROLE_BONUSES.get(role, DEFAULT_ROLE_BONUS) * duty_factor(m)
         total += bonus
         per_member.append({
             "userId": m.get("userId"),
@@ -440,7 +443,9 @@ async def _serialize(db, company: dict, viewer_id: str = None) -> dict:
              "username": users_by_id.get(m["userId"], {}).get("username", m.get("username")),
              "avatar": users_by_id.get(m["userId"], {}).get("avatar"),
              "role": m.get("role", "worker"), "salary": round(m.get("salary", 0.0), 2),
-             "roleTitle": m.get("role_title") or "", "permissions": m.get("permissions", [])}
+             "roleTitle": m.get("role_title") or "", "permissions": m.get("permissions", []),
+             "duty": m.get("duty"), "dutyOk": bool(m.get("duty_ok", True)),
+             "dutyStreak": int(m.get("duty_streak", 0))}
             for m in members
         ],
     ]
@@ -597,6 +602,7 @@ async def _disband(db: AsyncIOMotorDatabase, company: dict):
     await db.company_members.delete_many({"companyId": cid})
     await db.company_invites.delete_many({"companyId": cid})
     await db.company_applications.delete_many({"companyId": cid})
+    await db.company_tasks.delete_many({"companyId": cid})
     await db.companies.delete_one({"_id": company["_id"]})
 
 
@@ -880,6 +886,54 @@ async def update_salary(
     return {"company": await _serialize(db, company, user_id)}
 
 
+class DutyUpdate(BaseModel):
+    duty: Optional[str] = None
+
+    @field_validator("duty")
+    @classmethod
+    def duty_ok(cls, v):
+        from company_duties import DUTIES
+        if v is not None and v not in DUTIES:
+            raise ValueError("Неизвестная обязанность")
+        return v
+
+
+@router.patch("/members/{member_user_id}/duty")
+async def set_member_duty(
+    member_user_id: str,
+    payload: DutyUpdate,
+    current_user: dict = Depends(require_allowed("company_members")),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Назначить сотруднику обязанность (clerk/procurement) или снять её (None)."""
+    from company_duties import DUTIES, SHIFT_HOURS
+    user_id = str(current_user["_id"])
+    company = await _require_company(db, user_id)
+    member = await db.company_members.find_one(
+        {"companyId": str(company["_id"]), "userId": member_user_id})
+    if not member:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Сотрудник не найден")
+    updates = {"duty": payload.duty, "duty_ok": True, "duty_streak": 0}
+    if payload.duty == "clerk":
+        # Открытый документ прежней смены гасим: лимит на один активный документ.
+        await db.company_tasks.update_many(
+            {"companyId": str(company["_id"]), "userId": member_user_id, "status": "open"},
+            {"$set": {"status": "cancelled"}})
+        # Первая смена стартует сразу: sweeps_duty_tasks докатит документ на тике,
+        # но сотрудник увидит его только после перезахода — генерируем здесь.
+        from company_duties import _snapshot_fields
+        fields = await _snapshot_fields(db, company)
+        await db.company_tasks.insert_one({
+            "companyId": str(company["_id"]), "userId": member_user_id,
+            "fields": fields, "status": "open",
+            "created_at": datetime.now(timezone.utc),
+            "expires_at": datetime.now(timezone.utc) + timedelta(hours=SHIFT_HOURS),
+        })
+    await db.company_members.update_one(
+        {"_id": member["_id"]}, {"$set": updates})
+    return {"company": await _serialize(db, company, user_id)}
+
+
 @router.patch("/owner-salary")
 async def update_owner_salary(
     payload: OwnerSalaryUpdate,
@@ -910,6 +964,10 @@ async def fire_member(
     )
     if res.deleted_count == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Сотрудник не найден")
+    # Документ уволенного гасим, чтобы не висел открытым до просрочки.
+    await db.company_tasks.update_many(
+        {"companyId": str(company["_id"]), "userId": member_user_id, "status": "open"},
+        {"$set": {"status": "cancelled"}})
     await push_notification(
         db, member_user_id, "company",
         "Увольнение", f"Вы больше не работаете в «{company['name']}».",

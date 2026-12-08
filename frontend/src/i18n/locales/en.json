@@ -1396,7 +1396,36 @@
       "namePlaceholder": "e.g. MyCoin",
       "confirm": "Issue"
     },
-    "logoUpload": "Upload logo"
+    "logoUpload": "Upload logo",
+    "duty": {
+      "label": "Duty",
+      "none": "No duty",
+      "clerk": "Clerk",
+      "procurement": "Procurement",
+      "status": "Shifts completed: {{streak}} · status: {{ok}}",
+      "stateOk": "on track",
+      "stateMiss": "shift failed",
+      "missNote": "your contribution to company income is temporarily halved",
+      "taskTitle": "Reconciliation report: enter the company's real figures",
+      "deadline": "until {{time}}",
+      "field": {
+        "budget": "Company budget, $",
+        "assets": "Company asset count",
+        "stock": "Warehouse (total kg)"
+      },
+      "submit": "Submit report",
+      "noTask": "No open report — the next one arrives with your shift",
+      "done": "Report accepted — shift completed",
+      "failed": "Report rejected: figures don't match",
+      "fillAll": "Fill in all fields",
+      "limitNote": "Daily procurement limit left: ${{left}} of ${{limit}}",
+      "pickResource": "Choose a resource…",
+      "pickWarehouse": "Choose a warehouse…",
+      "qty": "Quantity",
+      "procure": "Procure",
+      "procured": "Procurement of ${{total}} completed",
+      "procureInvalid": "Choose a resource and warehouse, and enter a quantity"
+    }
   },
   "cityroof": {
     "buyWc": "Buy WC",

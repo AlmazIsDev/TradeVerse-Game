@@ -3804,3 +3804,60 @@ b.ok { color: var(--color-success); } b.warn { color: #ff9f0a; } b.crit { color:
 }
 .gpu-shop-violations ul { margin: 6px 0 0 18px; padding: 0; }
 .gpu-shop-editor { max-width: 720px; width: 100%; }
+
+/* Обязанности сотрудника: документ-сверка (clerk) и закупки (procurement) */
+.duty-panel {
+  padding: var(--spacing-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+}
+.duty-panel .duty-miss-note { color: var(--color-danger); font-weight: 600; }
+.duty-task {
+  display: flex; flex-direction: column; gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+  background: rgba(255,255,255,0.04);
+  border: 1px dashed rgba(255,255,255,0.15);
+  border-radius: var(--radius-md);
+}
+.duty-task-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--spacing-xs);
+  font-weight: 600; font-size: 14px;
+}
+.duty-deadline {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; font-weight: 400; opacity: 0.75;
+}
+.duty-field {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--spacing-sm);
+}
+.duty-field label { font-size: 13px; opacity: 0.85; }
+.duty-field input {
+  width: 160px; padding: 6px 10px;
+  background: var(--color-bg-tertiary, rgba(0,0,0,0.25));
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+}
+.duty-task .asset-act { align-self: flex-start; }
+.duty-proc-form {
+  display: flex; flex-wrap: wrap; gap: var(--spacing-sm); align-items: center;
+}
+.duty-proc-form select, .duty-proc-form input {
+  padding: 8px 10px;
+  background: var(--color-bg-tertiary, rgba(0,0,0,0.25));
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+}
+.duty-proc-form select { min-width: 180px; }
+.duty-history {
+  display: flex; flex-wrap: wrap; gap: var(--spacing-xs);
+  margin-top: var(--spacing-sm);
+}
+.duty-history-item {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px;
+  font-size: 11px; background: rgba(255,255,255,0.05);
+}
+.duty-history-item.done { color: var(--color-success); }
+.duty-history-item.failed { color: var(--color-danger); }

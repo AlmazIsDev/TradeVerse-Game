@@ -60,6 +60,7 @@ from crypto import router as crypto_router
 from stocks import router as stocks_router
 from assets import router as assets_router
 from company import router as company_router
+from company_duties import router as company_duties_router
 from user_profile import router as user_profile_router
 from promo import router as promo_router, admin_router as promo_admin_router, ensure_promo_indexes
 from cityroof import router as cityroof_router
@@ -305,6 +306,7 @@ app.include_router(crypto_router)
 app.include_router(stocks_router)
 app.include_router(assets_router)
 app.include_router(company_router)
+app.include_router(company_duties_router)
 app.include_router(user_profile_router)
 app.include_router(promo_router)
 app.include_router(promo_admin_router)

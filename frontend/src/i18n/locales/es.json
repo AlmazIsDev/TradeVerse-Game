@@ -1356,7 +1356,36 @@
       "namePlaceholder": "p. ej. MiMoneda",
       "confirm": "Emitir"
     },
-    "logoUpload": "Subir logotipo"
+    "logoUpload": "Subir logotipo",
+    "duty": {
+      "label": "Función",
+      "none": "Sin función",
+      "clerk": "Secretario",
+      "procurement": "Compras",
+      "status": "Turnos completados: {{streak}} · estado: {{ok}}",
+      "stateOk": "al día",
+      "stateMiss": "turno fallado",
+      "missNote": "tu contribución a los ingresos de la empresa se reduce temporalmente a la mitad",
+      "taskTitle": "Informe de conciliación: introduce las cifras reales de la empresa",
+      "deadline": "hasta {{time}}",
+      "field": {
+        "budget": "Presupuesto de la empresa, $",
+        "assets": "Número de activos de la empresa",
+        "stock": "Almacén (total kg)"
+      },
+      "submit": "Enviar informe",
+      "noTask": "No hay informe abierto — el próximo llegará con tu turno",
+      "done": "Informe aceptado — turno completado",
+      "failed": "Informe rechazado: las cifras no coinciden",
+      "fillAll": "Rellena todos los campos",
+      "limitNote": "Límite diario de compras restante: ${{left}} de ${{limit}}",
+      "pickResource": "Elige un recurso…",
+      "pickWarehouse": "Elige un almacén…",
+      "qty": "Cantidad",
+      "procure": "Comprar",
+      "procured": "Compra de ${{total}} realizada",
+      "procureInvalid": "Elige recurso y almacén, e indica la cantidad"
+    }
   },
   "cityroof": {
     "buyWc": "Comprar WC",

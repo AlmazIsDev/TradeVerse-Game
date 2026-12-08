@@ -1352,6 +1352,34 @@ export async function companyRecallCrypto() {
   return request('/api/company/crypto/recall', { method: 'POST' })
 }
 
+// ── Обязанности сотрудников (clerk / procurement) ──────────────────────────────
+
+export async function setMemberDuty(memberUserId, duty) {
+  return request(`/api/company/members/${encodeURIComponent(memberUserId)}/duty`, {
+    method: 'PATCH', body: JSON.stringify({ duty }),
+  })
+}
+
+export async function fetchCompanyTasks() {
+  return request('/api/company/tasks')
+}
+
+export async function submitCompanyTask(taskId, values) {
+  return request(`/api/company/tasks/${encodeURIComponent(taskId)}/submit`, {
+    method: 'POST', body: JSON.stringify({ values }),
+  })
+}
+
+export async function fetchProcurementInfo() {
+  return request('/api/company/procurement')
+}
+
+export async function procureResource({ resource, qty, unitId }) {
+  return request('/api/company/procurement', {
+    method: 'POST', body: JSON.stringify({ resource, qty, unitId }),
+  })
+}
+
 // ── Media / СМИ (разоблачения) ─────────────────────────────────────────────────
 
 export async function fetchMediaStatus() {

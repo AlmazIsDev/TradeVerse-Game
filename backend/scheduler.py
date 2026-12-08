@@ -74,6 +74,12 @@ async def _tick_db(db):
         await production_tick(db)
     except Exception as exc:
         logger.warning("production tick failed: %s", exc, exc_info=True)
+    # 4c) Смены сотрудников: просрочка документов, генерация новых (company_duties.py).
+    try:
+        from company_duties import sweep_duty_tasks
+        await sweep_duty_tasks(db)
+    except Exception as exc:
+        logger.warning("company duty sweep failed: %s", exc, exc_info=True)
     # 5) Крыша города: автосбор дохода со зданий (персональный КД у бизнеса).
     try:
         await cityroof.sweep_business_income(db)

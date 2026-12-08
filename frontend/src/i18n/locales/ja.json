@@ -1317,7 +1317,36 @@
       "namePlaceholder": "例: MyCoin",
       "confirm": "発行"
     },
-    "logoUpload": "ロゴをアップロード"
+    "logoUpload": "ロゴをアップロード",
+    "duty": {
+      "label": "役職タスク",
+      "none": "タスクなし",
+      "clerk": "書記",
+      "procurement": "購買担当",
+      "status": "完了シフト: {{streak}} · 状態: {{ok}}",
+      "stateOk": "順調",
+      "stateMiss": "シフト失敗",
+      "missNote": "会社収益へのあなたの貢献は一時的に半減しています",
+      "taskTitle": "照合レポート: 会社の実際の数値を入力してください",
+      "deadline": "{{time}} まで",
+      "field": {
+        "budget": "会社の予算、$",
+        "assets": "会社の資産数",
+        "stock": "倉庫 (合計 kg)"
+      },
+      "submit": "レポート提出",
+      "noTask": "開いているレポートはありません — 次のシフトで届きます",
+      "done": "レポート承認 — シフト完了",
+      "failed": "レポート却下: 数値が一致しません",
+      "fillAll": "すべての項目を入力してください",
+      "limitNote": "本日の購入残額: ${{left}} / ${{limit}}",
+      "pickResource": "リソースを選択…",
+      "pickWarehouse": "倉庫を選択…",
+      "qty": "数量",
+      "procure": "購入",
+      "procured": "${{total}} の購入が完了しました",
+      "procureInvalid": "リソースと倉庫を選び、数量を入力してください"
+    }
   },
   "cityroof": {
     "buyWc": "WCを購入",

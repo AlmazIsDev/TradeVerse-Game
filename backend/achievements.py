@@ -13,7 +13,7 @@ from pymongo.errors import DuplicateKeyError
 from bson import ObjectId
 
 from timeutil import now_utc
-from levels import level_from_xp
+from levels import level_from_xp, xp_for_level
 from networth import compute_net_worth
 
 # Награда за редкость по умолчанию: (деньги, XP). Явная награда в записи важнее.
@@ -206,7 +206,14 @@ async def _grant_reward(db: AsyncIOMotorDatabase, user_id: str, ach: dict) -> No
             f"Достижение: {ach['name']}", balance_after=new_balance,
         )
     if reward["xp"] > 0:
-        await db.users.update_one({"_id": ObjectId(user_id)}, {"$inc": {"xp": reward["xp"]}})
+        # XP награда масштабируется с уровнем получателя: фикс. 20–5000 XP мертвы
+        # на 50+ уровне. ~8% пути до следующего уровня — ощутимо на любом этапе.
+        user = await db.users.find_one({"_id": ObjectId(user_id)}, {"xp": 1}) or {}
+        level = level_from_xp(int(user.get("xp", 0)))
+        step = max(400, xp_for_level(level + 1) - xp_for_level(level))
+        await db.users.update_one(
+            {"_id": ObjectId(user_id)}, {"$inc": {"xp": max(20, int(step * reward["xp"] / 5000))}}
+        )
 
 
 async def check_achievements(db: AsyncIOMotorDatabase, user_id: str) -> list[dict]:

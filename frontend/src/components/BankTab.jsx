@@ -6,6 +6,7 @@ import {
   fetchCreditOverview, takeLoan, repayLoan, openDeposit, closeDeposit,
   fetchP2POffers, fetchMyP2PLoans, createP2POffer, acceptP2POffer, repayP2PLoan,
   fetchBankAuctions, bidBankAuction, donateToBank, fetchDonations,
+  fetchCreditAuctions, bidCreditAuction,
 } from '../services/api'
 import TransactionsPanel, { formatMoney, formatCompact } from './TransactionsPanel'
 import AnalyticsChart from './AnalyticsChart'
@@ -46,6 +47,7 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
   const [p2pOffers, setP2pOffers] = useState([])
   const [p2pMine, setP2pMine] = useState([])
   const [auctions, setAuctions] = useState([])
+  const [creditAuctions, setCreditAuctions] = useState([])
   const [bidInputs, setBidInputs] = useState({})
   const [donateAmount, setDonateAmount] = useState('')
   const [utilityAmount, setUtilityAmount] = useState('')
@@ -86,7 +88,7 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
 
   const loadSummary = useCallback(async () => {
     try {
-      const [a, c, u, cr, offers, mine, auc] = await Promise.all([
+      const [a, c, u, cr, offers, mine, auc, cauc] = await Promise.all([
         fetchWeeklyAnalytics().catch(() => null),
         fetchCryptoAccount().catch(() => null),
         fetchUtilityAccount().catch(() => null),
@@ -94,6 +96,7 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
         fetchP2POffers().then(r => r.offers).catch(() => []),
         fetchMyP2PLoans().then(r => r.loans).catch(() => []),
         fetchBankAuctions().then(r => r.auctions).catch(() => []),
+        fetchCreditAuctions().then(r => r.auctions).catch(() => []),
       ])
       setAnalytics(a)
       setCrypto(c)
@@ -102,6 +105,7 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
       setP2pOffers(offers)
       setP2pMine(mine)
       setAuctions(auc)
+      setCreditAuctions(cauc)
     } catch { /* ignore */ }
   }, [])
 
@@ -291,23 +295,24 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
         <div className="bank-section-head">
           <h3>{t('bank.seizedTitle', 'Изъятое имущество')}</h3>
         </div>
-        {auctions.length === 0 && <p className="bank-empty">{t('bank.noAuctions', 'Аукционов нет')}</p>}
+        {auctions.length === 0 && creditAuctions.length === 0 && <p className="bank-empty">{t('bank.noAuctions', 'Аукционов нет')}</p>}
         <div className="bank-debt-list">
-          {auctions.map(a => (
+          {[...auctions, ...creditAuctions].map(a => (
             <div key={a.id} className="bank-debt-card">
               <div className="bank-debt-info">
                 <b>{a.name}{a.level > 1 ? ` (ур. ${a.level})` : ''}</b>
                 <span className="bank-debt-meta">
                   {a.hasBids ? t('bank.leaderName', 'Лидер: {{name}}', { name: a.topBidderName }) : t('bank.noBids', 'Ставок нет')} · {formatMoney(a.currentPrice)} $
-                  {a.isBorrower ? ` · ${t('bank.yourDebt', 'ваш долг')}` : ''}
+                  {(a.isBorrower || a.isDebtor) ? ` · ${t('bank.yourDebt', 'ваш долг')}` : ''}
                 </span>
               </div>
-              {!a.isBorrower && !a.isMine && (
+              {!(a.isBorrower || a.isDebtor) && !a.isMine && (
                 <form className="bank-bid-form" onSubmit={e => {
                   e.preventDefault()
                   const amt = parseFloat(bidInputs[a.id])
                   if (!Number.isFinite(amt)) { toast(t('bank.invalidAmount'), 'error'); return }
-                  runBankAction(() => bidBankAuction(a.id, amt), t('bank.bidAccepted', 'Ставка принята'))
+                  const bid = a.kind === 'company' ? bidCreditAuction : bidBankAuction
+                  runBankAction(() => bid(a.id, amt), t('bank.bidAccepted', 'Ставка принята'))
                     .then(res => { if (res) setBidInputs(s => ({ ...s, [a.id]: '' })) })
                 }}>
                   <input type="number" step="0.01" min={a.minNextBid}
@@ -402,6 +407,14 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
                 <div key={l.id} className="bank-debt-card compact">
                   <div className="bank-debt-info">
                     <b>{formatMoney(l.amount)} $ + {formatMoney(l.interest)} $</b>
+                    <span className="bank-debt-meta">
+                      {l.frozen
+                        ? t('bank.loanFrozen', 'Просрочен — имущество изымается')
+                        : l.dueAt
+                          ? t('bank.loanDue', 'до {{date}}', { date: new Date(l.dueAt).toLocaleDateString() })
+                          : null}
+                      {l.recovered > 0 && <> · {t('bank.loanRecovered', 'покрыто аукционом: {{amt}} $', { amt: formatMoney(l.recovered) })}</>}
+                    </span>
                   </div>
                   <button type="button" className="transfer-submit" onClick={() => runBankAction(() => repayLoan(l.id), t('bank.loanRepaid', 'Кредит погашен'))}>{t('bank.repay', 'Погасить')}</button>
                 </div>

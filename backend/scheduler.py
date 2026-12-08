@@ -102,6 +102,12 @@ async def _tick_db(db):
         await accrue_all_deposits(db)
     except Exception as exc:
         logger.warning("deposit accrual failed: %s", exc, exc_info=True)
+    # 5d-ter) Гос. кредиты: срок/просрочка/заморозка/изъятие/аукцион (bank_credit.py).
+    try:
+        from bank_credit import process_credit_recovery
+        await process_credit_recovery(db)
+    except Exception as exc:
+        logger.warning("credit recovery failed: %s", exc, exc_info=True)
     # 5e) Аукцион бизнесов игроков: закрытие просроченных лотов (см. player_auctions.py).
     try:
         from player_auctions import process_player_auctions

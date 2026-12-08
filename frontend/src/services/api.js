@@ -875,6 +875,17 @@ export async function fetchBankAuctions() {
   return request('/api/bank/p2p/auctions')
 }
 
+export async function fetchCreditAuctions() {
+  return request('/api/bank/credit/auctions')
+}
+
+export async function bidCreditAuction(auctionId, amount) {
+  return request(`/api/bank/credit/auctions/${auctionId}/bid`, {
+    method: 'POST',
+    body: JSON.stringify({ amount }),
+  })
+}
+
 export async function fetchDonations() {
   return request('/api/bank/p2p/donations')
 }

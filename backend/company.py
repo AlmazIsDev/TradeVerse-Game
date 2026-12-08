@@ -452,6 +452,7 @@ async def _serialize(db, company: dict, viewer_id: str = None) -> dict:
         "isOpen": company.get("isOpen", True),
         "visibleInSearch": company.get("visibleInSearch", True),
         "budget": round(company.get("budget", 0.0), 2),
+        "frozen": bool(company.get("frozen")),
         "createdAt": company.get("created_at").isoformat() if isinstance(company.get("created_at"), datetime) else None,
         "revenuePerHour": revenue,
         "baseRevenuePerHour": base_revenue,
@@ -497,6 +498,13 @@ async def _require_company(db, user_id):
     if not company:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "У вас нет компании")
     return company
+
+
+def _require_not_frozen(company: dict):
+    """Замороженная банком компания (долг владельца) — только просмотр."""
+    if company.get("frozen"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Компания заморожена банком: погасите кредит владельца")
 
 
 # ── Company CRUD ─────────────────────────────────────────────────────────────
@@ -668,6 +676,7 @@ async def disband_company(
     """Распустить компанию (только владелец). Необратимо."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     await _disband(db, company)
     return {"ok": True}
 
@@ -1090,6 +1099,7 @@ async def collect_profit(
     """Собрать доход активов компании в бюджет и выплатить зарплаты из него."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     # «Присваиваем» интервал условным апдейтом last_tick по прочитанному значению:
@@ -1175,6 +1185,7 @@ async def deposit_to_budget(
 ):
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     new_balance = await adjust_balance(db, user_id, -payload.amount)
     if new_balance is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Недостаточно средств")
@@ -1196,6 +1207,7 @@ async def withdraw_from_budget(
 ):
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     updated = await db.companies.find_one_and_update(
         {"_id": company["_id"], "budget": {"$gte": payload.amount}},
         {"$inc": {"budget": -payload.amount}},
@@ -1234,6 +1246,7 @@ async def company_ipo(
     """IPO: цена = капитал/выпуск; листинг и founder-доля оплачиваются из бюджета (cash-backed)."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     if company.get("stockSymbol"):
@@ -1316,6 +1329,7 @@ async def company_pay_dividend(
     """Дивиденды всем держателям (включая владельца) атомарно из бюджета компании."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     symbol = company.get("stockSymbol")
     if not symbol:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "У компании нет размещённой акции")
@@ -1384,6 +1398,7 @@ async def company_issue_crypto(
     """Эмиссия монеты (аналог IPO): цена = капитал/supply; сбор и выручка биржи — через бюджет."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     if company.get("cryptoSymbol"):

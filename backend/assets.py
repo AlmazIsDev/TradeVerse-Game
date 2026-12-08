@@ -1967,6 +1967,9 @@ async def transfer_to_company(
     company = await db.companies.find_one({"ownerId": user_id})
     if not company:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Сначала создайте компанию")
+    if company.get("frozen"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Компания заморожена банком: погасите кредит владельца")
     await db.user_assets.update_one(
         {"_id": asset["_id"]},
         {"$set": {"companyId": str(company["_id"]), "rental": None, "last_collected": _now()}},

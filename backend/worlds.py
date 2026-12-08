@@ -32,16 +32,50 @@ from auth import (
     username_taken,
     verify_password,
 )
-from database import client, get_db
+from database import get_db
 from ledger import CAT_SYSTEM, CAT_TRANSFER, INCOME, adjust_balance, record_transaction
 from timeutil import now_utc, reset_active_world, set_active_world
 
 logger = logging.getLogger("tradeverse.worlds")
 
-WORLD_DB_PREFIX = "tradeverse_world_"
-
 router = APIRouter(prefix="/api/worlds", tags=["worlds"])
 admin_router = APIRouter(prefix="/api/admin/worlds", tags=["worlds-admin"])
+
+# ── Хранилище миров: коллекции с префиксом в ОСНОВНОЙ базе ───────────────────
+# Прод-Mongo выдаёт права на одну базу: создание tradeverse_world_<N> падало
+# с code 13 «not authorized». Поэтому мир N = набор коллекций world_<N>__users,
+# world_<N>__stocks, ... в основной базе. WorldDB подменяет имена коллекций —
+# остальной код (роутеры, шедулер, init_db) работает с ним как с обычной БД.
+WORLD_COLL_PREFIX = "world_"
+
+
+class WorldDB(AsyncIOMotorDatabase):
+    """Срез основной базы: коллекции с префиксом world_<N>__.
+
+    Наследование вместо wrapper-объекта: Motor-коллекции создаются от database
+    (AgnosticCollection(self, name)), а issubclass-проверки в типах остаются честными.
+    """
+
+    def __init__(self, main_db: AsyncIOMotorDatabase, number: int):
+        super().__init__(main_db.client, main_db.name)
+        self._main_db = main_db
+        self._prefix = f"{WORLD_COLL_PREFIX}{number}__"
+
+    def __getitem__(self, name: str):
+        return self._main_db[self._prefix + name]
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return self._main_db[self._prefix + name]
+
+    def world_number(self) -> int:
+        return int(self._prefix[len(WORLD_COLL_PREFIX):].rstrip("_"))
+
+
+def world_db(number: int) -> AsyncIOMotorDatabase:
+    from database import get_db
+    return WorldDB(get_db(), number)
 
 # ── Контекст запроса/тика: активный мир ──────────────────────────────────────
 # None = основной мир (реальное время, основная БД). Ставится middleware по
@@ -73,10 +107,6 @@ async def world_doc(main_db: AsyncIOMotorDatabase, number: int) -> dict | None:
     else:
         _cache.pop(number, None)
     return doc
-
-
-def world_db(number: int) -> AsyncIOMotorDatabase:
-    return client[f"{WORLD_DB_PREFIX}{number}"]
 
 
 def current_world() -> dict | None:
@@ -118,10 +148,30 @@ async def db_for_world(main_db: AsyncIOMotorDatabase, number: int | None) -> Asy
 
 
 async def provision_world_db(number: int) -> None:
-    """Готовит базу нового мира: индексы, сид акций/конфига — как основная, но
-    без админ-аккаунта (админы живут только в основной базе)."""
+    """Готовит хранилище нового мира: индексы, сид акций/конфига — как основная,
+    но без админ-аккаунта (админы живут только в основной базе). Уникальные
+    индексы refresh_tokens/crypto_holdings обычно ставит lifespan основной базы —
+    мировые коллекции он не трогает, поэтому дублируем здесь."""
     from init_db import init
-    await init(world_db(number), seed_admin=False)
+    wdb = world_db(number)
+    await init(wdb, seed_admin=False)
+    await wdb.refresh_tokens.create_index("token_hash", unique=True)
+    await wdb.refresh_tokens.create_index("expires_at", expireAfterSeconds=0)
+    await wdb.crypto_holdings.create_index([("userId", 1), ("symbol", 1)], unique=True)
+    await wdb.crypto_assets.create_index("symbol", unique=True)
+    await wdb.user_assets.create_index("userId")
+    await wdb.user_assets.create_index([("userId", 1), ("companyId", 1)])
+    await wdb.user_assets.create_index([("userId", 1), ("type", 1)])
+    await wdb.transactions.create_index("userId")
+    await wdb.transactions.create_index([("userId", 1), ("timestamp", -1)])
+    await wdb.mining_farms.create_index("userId")
+    await wdb.mining_farms.create_index("status")
+    # Слот подвала = одна ферма (антагонист двойного клика в create_farm).
+    await wdb.mining_farms.create_index(
+        [("houseId", 1), ("slotIndex", 1)], unique=True,
+        partialFilterExpression={"houseId": {"$type": "objectId"}},
+    )
+    await wdb.user_hardware.create_index([("userId", 1), ("farmId", 1)])
 
 
 # ── Публичные эндпоинты ──────────────────────────────────────────────────────
@@ -538,7 +588,13 @@ async def delete_world(number: int, _: dict = Depends(require_admin())):
     if res.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Мир не найден")
     invalidate_cache(number)
-    client.drop_database(f"{WORLD_DB_PREFIX}{number}")
+    # Мир = коллекции world_<N>__* в основной базе — дропаем по префиксу
+    # (drop_database недоступен: права прод-Mongo ограничены одной базой).
+    prefix = f"{WORLD_COLL_PREFIX}{number}__"
+    names = await main_db.list_collection_names()
+    for name in names:
+        if name.startswith(prefix):
+            await main_db.drop_collection(name)
     return {"ok": True}
 
 

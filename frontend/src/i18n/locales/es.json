@@ -1402,7 +1402,7 @@
     "help": "CГіmo jugar",
     "helpTitle": "CГіmo jugar a la Azotea de la ciudad",
     "helpText": "Elige un negocio rival, paga un ataque y adivina la combinaciГіn. Los propietarios ganan ingresos mientras poseen un negocio.",
-    "helpLeague": "Tu liga y tu sala se mantienen fijas durante la temporada. Las demГЎs salas son solo de consulta.",
+    "helpLeague": "Tu liga se basa en la reputación ganada solo en La Cúpula: capturar un negocio +25, perderlo −15, ganar la temporada +100. Todos empiezan con 1000, el máximo es 2000 (Novato <1100, Bronce, Plata, Oro, Platino, Diamante desde 1850). Las salas agrupan jugadores con reputación similar; Novato y Bronce también se dividen por capital: menos de 20 M$ y 20 M$ o más. Las salas se reorganizan cada temporada.",
     "activePlayer": "Jugador activo",
     "formerPlayer": "ParticipГі, sin propiedades actuales",
     "holdBonus": "Ingresos por posesiГіn",
@@ -1489,7 +1489,9 @@
       "shop_discount": "Descuento en equipamiento",
       "warcoin_discount": "Descuento en WarCoin",
       "daily_cash": "Ingresos diarios"
-    }
+    },
+    "reputation": "Reputación",
+    "reputationHelp": "Los puntos de reputación determinan tu liga. Solo crecen jugando en La Cúpula: captura +25, negocio perdido −15, victoria de temporada +100. Máximo 2000."
   },
   "mining": {
     "defaultFarmName": "Granja #{{n}}",

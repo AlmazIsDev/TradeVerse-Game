@@ -116,14 +116,29 @@ DEFAULT_BUSINESSES = [
 
 WARCOIN_CONFIG_KEY = "warcoin_config"
 ROOM_CAPACITY = 8
+
+# ── Репутация ────────────────────────────────────────────────────────────────
+# Лига определяется очками репутации, а не капиталом: капитал накапливается
+# пассивно и не отражает игру в событии. Репутация меняется ТОЛЬКО действиями
+# в Крыше, старт у всех одинаковый (1000), потолок 2000.
+REPUTATION_START = 1000
+REPUTATION_MAX = 2000
+REP_CAPTURE_GAIN = 25      # успешный захват бизнеса
+REP_LOSS_ON_CAPTURED = 15  # у вас отняли бизнес
+REP_SEASON_WINNER = 100    # победитель сезона в своей лиге
 CITYROOF_LEAGUES = (
-    ("novice", 0),
-    ("bronze", 1_000_000),
-    ("silver", 25_000_000),
-    ("gold", 250_000_000),
-    ("platinum", 1_000_000_000),
-    ("diamond", 5_000_000_000),
+    ("novice", REPUTATION_START),
+    ("bronze", 1_100),
+    ("silver", 1_250),
+    ("gold", 1_450),
+    ("platinum", 1_650),
+    ("diamond", 1_850),
 )
+# Матчмейкинг по репутации: игроки попадают в один дивизион при |Δrep| < band.
+REP_MATCHMAKING_BAND = 25
+# Первые две лиги делятся ещё и по капиталу: «до 20 млн» (новички/неактивные)
+# и «от 20 млн», чтобы богатые прокачанные игроки не давили на стартовых.
+SMALL_CAP_THRESHOLD = 20_000_000
 LEAGUE_MULTIPLIERS = {
     "novice": 1, "bronze": 25, "silver": 250,
     "gold": 1_000, "platinum": 5_000, "diamond": 20_000,
@@ -146,24 +161,12 @@ LEAGUE_WARCOIN_PRICES = {name: WARCOIN_PRICE_DEFAULT * multiplier for name, mult
 LEAGUE_ATTACK_COSTS = {name: 10 for name in LEAGUE_MULTIPLIERS}
 
 # ── Дивизионы внутри лиги ────────────────────────────────────────────────────
-# Лига — это только капитал. Игрок, который вкачался до 5 млрд и прыгнул в
-# алмаз, не должен оказываться в одной комнате с тем, кто там с капиталом
-# 5.1 млрд, но играет месяц. Комната = лига × дивизион, где дивизион — это
-# пересечение «сколько капитала» и «как активно играет».
-#
-# Капитал: делим разрыв между порогами соседних лиг на CAPITAL_TIERS равных
-# ступеней. Внутри лиги новичок и её «потолок» (граница следующей лиги) больше
-# никогда не встречаются. Ступени считаются в логарифме капитала: 1→25 млн и
-# 25→250 млн — оба диапазона дают по 3 ступени, а не 24 при линейном делении.
-CAPITAL_TIERS = 3
-# Активность: сколько транзакций игрок совершил за ACTIVITY_WINDOW_DAYS.
-# Порог — нижняя граница ступени; всё выше последней ступени — топ.
-ACTIVITY_WINDOW_DAYS = 7
-# 5 ступеней: молчун / редкий / обычный / активный / задрот. Порог — нижняя
-# граница ступени, число транзакций за окно (одна транзакция ≈ одно действие).
+# Дивизион = близость репутации (|Δ| < REP_MATCHMAKING_BAND). В первых двух
+# лигах (novice, bronze) он дополнительно делит игроков по капиталу: «до 20
+# млн» — новички и неактивные, «от 20 млн» — те, кто уже раскрутился.
+CAPITAL_TIERS = 2  # внутри small-cap лиг: 0 = капитал < 20 млн, 1 = >= 20 млн
+ACTIVITY_WINDOW_DAYS = 7  # legacy: активность больше не делит комнаты
 ACTIVITY_TIERS = (0, 5, 25, 75, 200)
-# Игрок без транзакций всё равно должен попасть в комнату: новичков собираем
-# отдельно от «молчунов» с историей, иначе первая же комната пугает.
 ACTIVITY_LABELS = ("idle", "casual", "regular", "active", "legend")
 WARCOIN_MIGRATION_KEY = "cityroof_warcoin_migration_v2"
 # Конфиг правился без миграции: у части игроков в app_config лежит старая
@@ -216,7 +219,7 @@ async def _migrate_warcoin_balances(db):
     if await find_config_by_key(db, WARCOIN_MIGRATION_KEY):
         return
     async for user in db.users.find({"warcoin": {"$gt": 0}}, {"warcoin": 1, "balance": 1}):
-        league = _league_for_net_worth(await compute_net_worth(db, str(user["_id"])))
+        league = _league_for_reputation(await _get_reputation(db, str(user["_id"])))
         await db.users.update_one(
             {"_id": user["_id"]},
             {"$set": {"warcoin": _migrate_warcoin_amount(user.get("warcoin", 0), league)}},
@@ -245,10 +248,10 @@ DEFAULT_WARCOIN_CONFIG = {
 }
 
 
-def _league_for_net_worth(net_worth: float) -> str:
+def _league_for_reputation(reputation: float) -> str:
     league = CITYROOF_LEAGUES[0][0]
     for name, minimum in CITYROOF_LEAGUES:
-        if float(net_worth or 0) >= minimum:
+        if float(reputation or 0) >= minimum:
             league = name
     return league
 
@@ -257,34 +260,28 @@ def _cityroof_capital(net_worth_without_cityroof_wc: float, warcoin: int, warcoi
     return round(float(net_worth_without_cityroof_wc or 0) + int(warcoin or 0) * float(warcoin_price), 2)
 
 
-# Нижняя граница капитала для novice: порог лиги — ноль, логарифм нуля не
-# существует, поэтому деление начинаем с 10 тысяч (стартовый капитал новичка).
-NOVICE_CAPITAL_FLOOR = 10_000
+# Верхняя граница репутации последней лиги — просто потолок (логарифмические
+# ступени капитала отменены: дивизион теперь только по репутации).
+REPUTATION_CEILING = REPUTATION_MAX
 
 
 def _league_bounds(league: str) -> tuple[float, float]:
-    """Нижняя и верхняя граница капитала лиги (верх — порог следующей лиги)."""
+    """Нижняя и верхняя граница репутации лиги (верх — порог следующей лиги)."""
     names = [name for name, _ in CITYROOF_LEAGUES]
     index = names.index(league) if league in names else 0
-    low = max(CITYROOF_LEAGUES[index][1], NOVICE_CAPITAL_FLOOR)
-    high = CITYROOF_LEAGUES[index + 1][1] if index + 1 < len(CITYROOF_LEAGUES) else low * 20
-    return float(low), float(high)
+    low = float(CITYROOF_LEAGUES[index][1])
+    high = float(CITYROOF_LEAGUES[index + 1][1]) if index + 1 < len(CITYROOF_LEAGUES) else REPUTATION_CEILING
+    return low, high
 
 
 def _capital_tier(league: str, capital: float) -> int:
-    """Ступень капитала внутри лиги, 0..CAPITAL_TIERS-1.
-
-    Логарифмическая шкала: разрывы лиг растут в 3–25 раз, и линейное деление
-    собирало бы новичков у нижней границы в один дивизион с «потолком» лиги.
-    """
-    low, high = _league_bounds(league)
-    if capital <= low:
+    """Ступень капитала внутри лиги: работает только в первых двух лигах
+    (novice, bronze) — деление «до 20 млн / от 20 млн». В остальных лигах
+    капитал не делит комнаты, у всех ступень 0."""
+    small_cap_leagues = {CITYROOF_LEAGUES[0][0], CITYROOF_LEAGUES[1][0]}
+    if league not in small_cap_leagues:
         return 0
-    if capital >= high:
-        return CAPITAL_TIERS - 1
-    span = math.log(high / low) if low > 0 else 0.0
-    position = math.log(capital / low) / span if span > 0 else 1.0
-    return min(CAPITAL_TIERS - 1, max(0, int(position * CAPITAL_TIERS)))
+    return 0 if float(capital or 0) < SMALL_CAP_THRESHOLD else 1
 
 
 def _activity_tier(transactions: int) -> int:
@@ -300,12 +297,17 @@ def _activity_label(tier: int) -> str:
     return ACTIVITY_LABELS[min(tier, len(ACTIVITY_LABELS) - 1)]
 
 
-def _division_key(league: str, capital_tier: int, activity_tier: int) -> str:
-    return f"{league}-c{capital_tier}-a{activity_tier}"
+def _division_key(league: str, reputation: float, capital_tier: int) -> str:
+    """Дивизион = лига × группа капитала × «полоса» репутации.
+
+    Полоса — rep // REP_MATCHMAKING_BAND: игроки с репутацией 1000–1024
+    попадают в один дивизион, с 1025 — уже в соседний. """
+    band = int(float(reputation or 0)) // REP_MATCHMAKING_BAND
+    return f"{league}-c{capital_tier}-r{band}"
 
 
 async def _player_activity(db, user_id: str) -> int:
-    """Число транзакций игрока за окно активности (драйвер дивизиона)."""
+    """Число транзакций игрока за окно (legacy: показывается в админке)."""
     since = _now() - timedelta(days=ACTIVITY_WINDOW_DAYS)
     try:
         return int(await db.transactions.count_documents({"userId": user_id, "timestamp": {"$gte": since}}))
@@ -313,27 +315,31 @@ async def _player_activity(db, user_id: str) -> int:
         return 0
 
 
-async def _player_division(db, user_id: str, league: str, capital: float) -> dict:
-    activity = await _player_activity(db, user_id)
+async def _get_reputation(db, user_id: str) -> int:
+    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"cityroof_reputation": 1})
+    return int((user or {}).get("cityroof_reputation", REPUTATION_START))
+
+
+async def _change_reputation(db, user_id: str, delta: int) -> int:
+    """Сдвинуть репутацию в пределах [1, REPUTATION_MAX], вернуть новое значение."""
+    doc = await db.users.find_one_and_update(
+        {"_id": ObjectId(user_id)},
+        [{"$set": {"cityroof_reputation": {
+            "$min": [REPUTATION_MAX, {"$max": [1, {"$add": [
+                {"$ifNull": ["$cityroof_reputation", REPUTATION_START]}, delta]}]}]}}}],
+        return_document=True,
+    )
+    return int((doc or {}).get("cityroof_reputation", REPUTATION_START))
+
+
+async def _player_division(db, user_id: str, league: str, capital: float, reputation: int) -> dict:
     capital_tier = _capital_tier(league, capital)
-    activity_tier = _activity_tier(activity)
     return {
-        "key": _division_key(league, capital_tier, activity_tier),
+        "key": _division_key(league, reputation, capital_tier),
         "capitalTier": capital_tier,
-        "activityTier": activity_tier,
-        "activity": activity,
-        "activityLabel": _activity_label(activity_tier),
+        "reputation": reputation,
+        "activityTier": _activity_tier(await _player_activity(db, user_id)),
     }
-
-
-def _league_transition(league: str, capital: float) -> str:
-    """Рассчитать переход по капиталу (legacy helper; в сезоне не вызывается)."""
-    index = next(i for i, (name, _) in enumerate(CITYROOF_LEAGUES) if name == league)
-    if index < len(CITYROOF_LEAGUES) - 1 and capital >= CITYROOF_LEAGUES[index + 1][1] * 1.25:
-        return CITYROOF_LEAGUES[index + 1][0]
-    if index > 0 and capital < CITYROOF_LEAGUES[index][1] * 0.75:
-        return CITYROOF_LEAGUES[index - 1][0]
-    return league
 
 
 async def _cityroof_player_capital(db, user_id: str, league: str) -> float:
@@ -356,22 +362,22 @@ def _room_code(league: str, room_number: int, division: str | None = None) -> st
 
 
 async def ensure_player_room(
-    db, user_id: str, season: int, net_worth: float,
+    db, user_id: str, season: int, capital: float, reputation: int,
     league_override: str | None = None, division_override: dict | None = None,
     allow_merge: bool = True,
 ) -> dict:
-    """Комната игрока: лига × дивизион (капитал × активность).
+    """Комната игрока: лига × дивизион (репутация × группа капитала).
 
     allow_merge=False — комната закрепляется за дивизионом навсегда в рамках
-    сезона: игрок, набравший активность, переселяется в свою ступень, а не
+    сезона: игрок, набравший репутацию, переселяется в свою полосу, а не
     подсаживается в чужую комнату «где есть место».
     """
-    league = league_override or _league_for_net_worth(net_worth)
+    league = league_override or _league_for_reputation(reputation)
     existing = await db.cityroof_rooms.find_one({"season": season, "member_ids": user_id})
     if existing:
         return existing
     if division_override is None:
-        division_override = await _player_division(db, user_id, league, net_worth)
+        division_override = await _player_division(db, user_id, league, capital, reputation)
     division_key = division_override["key"]
 
     query = {"season": season, "league": league, "division": division_key,
@@ -392,7 +398,7 @@ async def ensure_player_room(
             # Гонка за последнее место: пробуем ещё раз, запрос заново найдёт
             # свободную комнату дивизиона либо создаст новую.
             return await ensure_player_room(
-                db, user_id, season, net_worth, league, division_override, allow_merge,
+                db, user_id, season, capital, reputation, league, division_override, allow_merge,
             )
     # Свободной комнаты в дивизионе нет (или мы отказались подсаживаться) —
     # создаём новую: дивизион важнее заполненности.
@@ -400,7 +406,6 @@ async def ensure_player_room(
     room = {
         "season": season, "league": league, "division": division_key,
         "capitalTier": division_override["capitalTier"],
-        "activityTier": division_override["activityTier"],
         "room_code": _room_code(league, count + 1, division_key),
         "member_ids": [user_id],
     }
@@ -408,7 +413,7 @@ async def ensure_player_room(
         await db.cityroof_rooms.insert_one(room)
     except DuplicateKeyError:
         return await ensure_player_room(
-            db, user_id, season, net_worth, league, division_override, allow_merge,
+            db, user_id, season, capital, reputation, league, division_override, allow_merge,
         )
     return room
 
@@ -577,6 +582,11 @@ def _current_week() -> str:
 async def _release_room_holdings(db, user_id: str, season: int, room: dict, reason: str):
     """Снимает игрока с комнаты: бизнесы освобождаются, сессии атак сгорают."""
     await db.cityroof_rooms.update_one({"_id": room["_id"]}, {"$pull": {"member_ids": user_id}})
+    # Пустая комната удаляется: уникальный индекс (season, member_ids) проецирует
+    # ВСЕ пустые массивы в один ключ {season, null}, и вторая пустая комната
+    # валит любой update с DuplicateKeyError — /map начинает падать («событие
+    # закрыто»).
+    await db.cityroof_rooms.delete_one({"_id": room["_id"], "member_ids": []})
     await db.cityroof_businesses.update_many(
         {"season": season, "room_code": room["room_code"], "ownerId": user_id},
         {"$set": {"ownerId": None, "ownerName": None, "ownerColor": None,
@@ -588,15 +598,16 @@ async def _release_room_holdings(db, user_id: str, season: int, room: dict, reas
 
 
 async def _player_room(db, user_id: str, season: int) -> dict:
-    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"warcoin": 1}) or {}
+    user = await db.users.find_one({"_id": ObjectId(user_id)}, {"warcoin": 1, "cityroof_reputation": 1}) or {}
+    reputation = int(user.get("cityroof_reputation", REPUTATION_START))
     existing = await db.cityroof_rooms.find_one({"season": season, "member_ids": user_id})
     if existing:
         capital = await _cityroof_player_capital(db, user_id, existing["league"])
-        target = existing["league"]
-        division = await _player_division(db, user_id, target, capital)
+        target = _league_for_reputation(reputation)
+        division = await _player_division(db, user_id, target, capital, reputation)
         stays_in_division = (
             target == existing["league"]
-            and (existing.get("division") or _division_key(target, 0, 0)) == division["key"]
+            and (existing.get("division") or _division_key(target, reputation, 0)) == division["key"]
         )
         if stays_in_division:
             room = existing
@@ -612,20 +623,18 @@ async def _player_room(db, user_id: str, season: int) -> dict:
             await push_notification(
                 db, user_id, "cityroof", "Комната изменена",
                 (
-                    f"Вы перешли в лигу {target}. Бизнесы освобождены, баланс WarCoin пересчитан."
+                    f"Репутация {reputation}: вы перешли в лигу {target}. Бизнесы освобождены, баланс WarCoin пересчитан."
                     if target != existing["league"]
-                    else "Ваш дивизион изменился. Бизнесы освобождены — соперники теперь другого уровня."
+                    else "Ваш дивизион изменился (репутация/капитал). Бизнесы освобождены — соперники теперь другого уровня."
                 ),
                 {"league": target, "roomCode": None, "division": division["key"]},
             )
-            # allow_merge=False: закрепляемся именно в своей ступени, а не в
+            # allow_merge=False: закрепляемся именно в своей полосе, а не в
             # первой свободной комнате лиги (иначе переселение бессмысленно).
-            room = await ensure_player_room(db, user_id, season, capital, target, division, allow_merge=False)
+            room = await ensure_player_room(db, user_id, season, capital, reputation, target, division, allow_merge=False)
     else:
-        net_worth = await compute_net_worth(db, user_id)
-        placement = await db.cityroof_placements.find_one({"season": season, "userId": user_id})
-        league = placement.get("league") if placement else _league_for_net_worth(net_worth)
-        room = await ensure_player_room(db, user_id, season, net_worth, league_override=league)
+        capital = await _cityroof_player_capital(db, user_id, _league_for_reputation(reputation))
+        room = await ensure_player_room(db, user_id, season, capital, reputation)
     await _ensure_room_businesses(db, season, room["league"], room["room_code"])
     return room
 
@@ -646,9 +655,12 @@ async def _room_members_view(db, room: dict, season: int, viewer_id: str | None 
     league = room.get("league", "novice")
     members = []
     for user_id in room.get("member_ids", []):
-        user = await db.users.find_one({"_id": ObjectId(user_id)}, {"username": 1, "warcoin": 1}) or {}
+        user = await db.users.find_one(
+            {"_id": ObjectId(user_id)}, {"username": 1, "warcoin": 1, "cityroof_reputation": 1},
+        ) or {}
         capital = await _cityroof_player_capital(db, user_id, league)
-        division = await _player_division(db, user_id, league, capital)
+        reputation = int(user.get("cityroof_reputation", REPUTATION_START))
+        activity = await _player_activity(db, user_id)
         members.append({
             "id": user_id,
             "name": user.get("username", "Игрок"),
@@ -656,10 +668,11 @@ async def _room_members_view(db, room: dict, season: int, viewer_id: str | None 
             "active": user_id in owners,
             "businesses": owners.get(user_id, 0),
             "capital": capital,
-            "capitalTier": division["capitalTier"],
-            "activity": division["activity"],
-            "activityTier": division["activityTier"],
-            "activityLabel": division["activityLabel"],
+            "capitalTier": _capital_tier(league, capital),
+            "reputation": reputation,
+            "activity": activity,
+            "activityTier": _activity_tier(activity),
+            "activityLabel": _activity_label(_activity_tier(activity)),
             "isMe": user_id == viewer_id,
         })
     # Сначала по завоёванным бизнесам, затем по WarCoin: это и есть «сила» в комнате.
@@ -789,7 +802,7 @@ async def ensure_seeded(db: AsyncIOMotorDatabase):
     await db.cityroof_rooms.create_index(
         [("season", 1), ("member_ids", 1)], unique=True,
     )
-    await db.cityroof_placements.create_index([("season", 1), ("userId", 1)], unique=True)
+    await db.cityroof_placements.create_index([("season", 1), ("userId", 1)], unique=True)  # legacy: таблица больше не пишется
     await _migrate_warcoin_balances(db)
 
 
@@ -847,24 +860,12 @@ async def _ensure_season(db: AsyncIOMotorDatabase):
             "winnerReward", _winner_reward(x["league"])))}
         for x in winners
     ]
-    # Переформировка выполняется только здесь, между сезонами. Топ-3 повышаются,
-    # 7-8 места понижаются; равенство территорий решает вложенный WarCoin.
-    placements = []
-    league_index = {name: i for i, (name, _) in enumerate(CITYROOF_LEAGUES)}
-    async for room_doc in db.cityroof_rooms.find({"season": season_no}):
-        members = await _room_members_view(db, room_doc, season_no)
-        for rank, member in enumerate(members, 1):
-            current = room_doc.get("league", "novice")
-            target = current
-            index = league_index[current]
-            if rank <= 3 and index < len(CITYROOF_LEAGUES) - 1:
-                target = CITYROOF_LEAGUES[index + 1][0]
-            elif rank >= 7 and index > 0:
-                target = CITYROOF_LEAGUES[index - 1][0]
-            placements.append({"season": season_no + 1, "userId": member["id"], "league": target, "rank": rank})
-    if placements:
-        await db.cityroof_placements.delete_many({"season": season_no + 1})
-        await db.cityroof_placements.insert_many(placements)
+    # Лига теперь определяется только репутацией, накопленной в течение сезона:
+    # никаких принудительных повышений/понижений по местам в комнате. Победителю
+    # лиги — бонус репутации (+REP_SEASON_WINNER), комната пересобирается сама
+    # при первом заходе в новый сезон (_player_room).
+    for x in winners:
+        await _change_reputation(db, x["userId"], REP_SEASON_WINNER)
 
     await db.cityroof_seasons.insert_one({
         "season": season_no,
@@ -1114,7 +1115,6 @@ async def get_map(
                 "league": room_doc["league"], "roomCode": room_doc["room_code"],
                 "division": room_doc.get("division"),
                 "capitalTier": room_doc.get("capitalTier", 0),
-                "activityTier": room_doc.get("activityTier", 0),
                 "roomMembers": len(room_doc.get("member_ids", [])), "roomCapacity": ROOM_CAPACITY,
                 "members": await _room_members_view(db, room_doc, season, user_id),
                 "businesses": room_businesses,
@@ -1131,12 +1131,16 @@ async def get_map(
         "roomCode": view_room["room_code"],
         "division": view_room.get("division"),
         "capitalTier": view_room.get("capitalTier", 0),
-        "activityTier": view_room.get("activityTier", 0),
+        "reputation": await _get_reputation(db, user_id),
+        "reputationMax": REPUTATION_MAX,
+        "reputationStart": REPUTATION_START,
         "divisionRules": {
             "capitalTiers": CAPITAL_TIERS,
-            "activityTiers": list(ACTIVITY_TIERS),
-            "activityLabels": list(ACTIVITY_LABELS),
-            "activityWindowDays": ACTIVITY_WINDOW_DAYS,
+            "smallCapThreshold": SMALL_CAP_THRESHOLD,
+            "matchmakingBand": REP_MATCHMAKING_BAND,
+            "repCaptureGain": REP_CAPTURE_GAIN,
+            "repLossOnCaptured": REP_LOSS_ON_CAPTURED,
+            "repSeasonWinner": REP_SEASON_WINNER,
         },
         "roomMembers": len(view_room.get("member_ids", [])),
         "roomCapacity": ROOM_CAPACITY,
@@ -1770,12 +1774,21 @@ async def submit_guess(
                     db, user_id, INCOME, captured_income, CAT_CITYROOF,
                     f"Доход при захвате «{business.get('name')}»", balance_after=new_balance,
                 )
+        # Репутация: атакующему +за захват, бывшему владельцу −за потерю.
+        rep = await _change_reputation(db, user_id, REP_CAPTURE_GAIN)
+        if business.get("ownerId"):
+            await _change_reputation(db, business["ownerId"], -REP_LOSS_ON_CAPTURED)
+            await push_notification(
+                db, business["ownerId"], "cityroof", "Бизнес захвачен",
+                f"«{business.get('name')}» отбить не удалось: −{REP_LOSS_ON_CAPTURED} репутации.",
+                data={"businessId": str(business["_id"]), "reputationDelta": -REP_LOSS_ON_CAPTURED},
+            )
         await db.cityroof_sessions.delete_one({"_id": session["_id"]})
         updated_doc = await db.cityroof_businesses.find_one({"_id": business["_id"]})
         from ws import broadcast
         await broadcast({"type": "cityroof_captured", "business": _serialize_business(updated_doc, "")})
         return {"solved": True, "exact": exact, "present": present, "feedback": feedback, "attempts": attempts,
-                "capturedIncome": captured_income,
+                "capturedIncome": captured_income, "reputation": rep, "reputationDelta": REP_CAPTURE_GAIN,
                 "business": _serialize_business(updated_doc, user_id)}
 
     exhausted = attempts >= session.get("maxAttempts", MAX_ATTEMPTS)
@@ -2002,7 +2015,6 @@ async def admin_list_rooms(
             "league": league,
             "division": room_doc.get("division"),
             "capitalTier": room_doc.get("capitalTier", 0),
-            "activityTier": room_doc.get("activityTier", 0),
             "members": members,
             "memberCount": len(members),
             "capacity": ROOM_CAPACITY,

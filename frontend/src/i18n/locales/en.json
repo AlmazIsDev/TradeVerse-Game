@@ -1442,7 +1442,7 @@
     "help": "How to play",
     "helpTitle": "How to play City Roof",
     "helpText": "Choose a rival business and pay for an attack. Then build the secret combination in 3 attempts: click a peg to change its digit and submit your guess. After three mistakes, the combination changes immediately.",
-    "helpLeague": "Your league is based on your total asset value: Novices — under $1M, Bronze — $1M+, Silver — $25M+, Gold — $250M+, Platinum — $1B+, Diamond — $5B+. Your league and room stay fixed for the season; you can capture only businesses in your room.",
+    "helpLeague": "Your league is based on reputation earned only in City Roof: capturing a business +25, losing one −15, winning the season +100. Everyone starts at 1000, cap is 2000 (Novice <1100, Bronze, Silver, Gold, Platinum, Diamond at 1850+). Rooms group players with similar reputation; Novice and Bronze also split by capital: under $20M and $20M+. Rooms are reshuffled every season.",
     "activePlayer": "Active player",
     "formerPlayer": "Participated, no current holdings",
     "holdBonus": "Holding income",
@@ -1529,7 +1529,9 @@
       "shop_discount": "Equipment discount",
       "warcoin_discount": "WarCoin discount",
       "daily_cash": "Daily income"
-    }
+    },
+    "reputation": "Reputation",
+    "reputationHelp": "Reputation points determine your league. They grow only through City Roof play: capture +25, business lost −15, season win +100. Maximum 2000."
   },
   "mining": {
     "defaultFarmName": "Farm #{{n}}",

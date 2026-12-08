@@ -1,15 +1,26 @@
 import pytest
 
-from cityroof import _league_for_net_worth, ROOM_CAPACITY, ensure_player_room
+from cityroof import ROOM_CAPACITY, ensure_player_room, _league_for_reputation, _division_key, _capital_tier
 
 
-def test_league_for_net_worth_boundaries():
-    assert _league_for_net_worth(0) == "novice"
-    assert _league_for_net_worth(1_000_000) == "bronze"
-    assert _league_for_net_worth(25_000_000) == "silver"
-    assert _league_for_net_worth(250_000_000) == "gold"
-    assert _league_for_net_worth(1_000_000_000) == "platinum"
-    assert _league_for_net_worth(5_000_000_000) == "diamond"
+def test_league_for_reputation_boundaries():
+    assert _league_for_reputation(1000) == "novice"
+    assert _league_for_reputation(1099) == "novice"
+    assert _league_for_reputation(1100) == "bronze"
+    assert _league_for_reputation(1250) == "silver"
+    assert _league_for_reputation(1450) == "gold"
+    assert _league_for_reputation(1650) == "platinum"
+    assert _league_for_reputation(1850) == "diamond"
+    assert _league_for_reputation(2000) == "diamond"
+
+
+def test_reputation_constants():
+    from cityroof import REPUTATION_START, REPUTATION_MAX, REP_CAPTURE_GAIN, REP_LOSS_ON_CAPTURED, REP_SEASON_WINNER
+    assert REPUTATION_START == 1000
+    assert REPUTATION_MAX == 2000
+    assert REP_CAPTURE_GAIN > 0
+    assert REP_LOSS_ON_CAPTURED > 0
+    assert REP_SEASON_WINNER > 0
 
 
 @pytest.mark.asyncio
@@ -31,7 +42,7 @@ async def test_room_capacity_creates_next_room():
     class FakeDb:
         cityroof_rooms = FakeRooms()
 
-    room = await ensure_player_room(FakeDb(), "user-1", 1, 0)
+    room = await ensure_player_room(FakeDb(), "user-1", 1, 0, 1000)
     assert room["league"] == "novice"
     assert room["member_ids"] == ["user-1"]
     assert ROOM_CAPACITY == 8
@@ -149,58 +160,22 @@ def test_cityroof_capital_includes_only_cityroof_warcoin():
     assert _cityroof_capital(1_000_000, 40, 50_000) == 3_000_000
 
 
-def test_league_transition_uses_125_percent_up_and_75_percent_down():
-    from cityroof import _league_transition
+def test_capital_tier_splits_only_first_two_leagues():
+    """Порог 20 млн делит комнаты только в novice/bronze, остальные — без деления."""
+    from cityroof import SMALL_CAP_THRESHOLD
 
-    assert _league_transition("bronze", 31_250_000) == "silver"
-    assert _league_transition("silver", 18_749_999) == "bronze"
-    assert _league_transition("silver", 20_000_000) == "silver"
-
-
-def test_capital_tier_splits_league_into_steps():
-    """Внутри лиги новичок и «потолок» лиги — разные дивизионы."""
-    from cityroof import CAPITAL_TIERS, _capital_tier
-
-    low, high = 25_000_000, 250_000_000
-    tiers = [_capital_tier("silver", v) for v in (low, low * 2, low * 8, high)]
-    assert tiers[0] == 0
-    assert tiers[-1] == CAPITAL_TIERS - 1
-    assert tiers == sorted(tiers), tiers
+    assert _capital_tier("novice", SMALL_CAP_THRESHOLD - 1) == 0
+    assert _capital_tier("novice", SMALL_CAP_THRESHOLD) == 1
+    assert _capital_tier("bronze", SMALL_CAP_THRESHOLD) == 1
+    assert _capital_tier("silver", SMALL_CAP_THRESHOLD * 10) == 0
+    assert _capital_tier("diamond", 10_000_000_000) == 0
 
 
-def test_novice_capital_tier_is_not_collapsed():
-    """Порог novice нулевой — без пола логарифм схлопнул бы всю лигу в 1 ступень."""
-    from cityroof import _capital_tier
-
-    assert _capital_tier("novice", 0) == 0
-    assert _capital_tier("novice", 900_000) > _capital_tier("novice", 20_000)
-
-
-def test_capital_tier_monotonic_across_leagues():
-    from cityroof import CITYROOF_LEAGUES, _capital_tier, _league_bounds
-
-    for league, _ in CITYROOF_LEAGUES:
-        low, high = _league_bounds(league)
-        samples = [low * (high / low) ** (i / 10) for i in range(11)]
-        tiers = [_capital_tier(league, v) for v in samples]
-        assert tiers == sorted(tiers), (league, tiers)
-        assert tiers[0] == 0 and tiers[-1] >= 1
-
-
-def test_activity_tiers_cover_all_labels():
-    from cityroof import ACTIVITY_LABELS, _activity_label, _activity_tier
-
-    assert [_activity_tier(n) for n in (0, 5, 25, 75, 200)] == [0, 1, 2, 3, 4]
-    assert [_activity_label(i) for i in range(5)] == list(ACTIVITY_LABELS)
-
-
-def test_division_key_combines_league_capital_and_activity():
-    from cityroof import _division_key
-
-    assert _division_key("silver", 0, 0) == "silver-c0-a0"
-    assert _division_key("diamond", 2, 4) == "diamond-c2-a4"
-    assert _division_key("silver", 0, 0) != _division_key("silver", 1, 0)
-    assert _division_key("silver", 0, 0) != _division_key("silver", 0, 1)
+def test_division_key_matches_by_reputation_band():
+    """Игроки в полосе 25 репутации — один дивизион, за пределами — разные."""
+    assert _division_key("silver", 1000, 0) == _division_key("silver", 1024, 0)
+    assert _division_key("silver", 1025, 0) != _division_key("silver", 1024, 0)
+    assert _division_key("silver", 1024, 0) != _division_key("silver", 1024, 1)
 
 
 @pytest.mark.asyncio
@@ -241,21 +216,21 @@ async def test_same_division_shares_room_and_stronger_gets_own():
         cityroof_rooms = FakeRooms()
 
     db = FakeDb()
-    weak = {"key": "silver-c0-a0", "capitalTier": 0, "activityTier": 0}
-    strong = {"key": "silver-c2-a4", "capitalTier": 2, "activityTier": 4}
+    weak = {"key": "silver-c0-r40", "capitalTier": 0}
+    strong = {"key": "silver-c0-r56", "capitalTier": 0}
 
-    room_a = await ensure_player_room(db, "weak", 1, 0, "silver", weak)
-    room_b = await ensure_player_room(db, "weak2", 1, 0, "silver", weak)
-    room_c = await ensure_player_room(db, "strong", 1, 0, "silver", strong)
+    room_a = await ensure_player_room(db, "weak", 1, 0, 1000, "silver", weak)
+    room_b = await ensure_player_room(db, "weak2", 1, 0, 1010, "silver", weak)
+    room_c = await ensure_player_room(db, "strong", 1, 0, 1400, "silver", strong)
 
     assert room_a["room_code"] == room_b["room_code"], "одинаковый дивизион → одна комната"
     assert room_c["room_code"] != room_a["room_code"], "разный дивизион → разные комнаты"
-    assert room_c["division"] == "silver-c2-a4"
+    assert room_c["division"] == "silver-c0-r56"
 
 
 @pytest.mark.asyncio
-async def test_room_members_expose_warcoin_and_captured_businesses():
-    """Панель комнаты показывает WC и завоёванные бизнесы каждого участника."""
+async def test_room_members_expose_warcoin_reputation_and_captured():
+    """Панель комнаты показывает WC, репутацию и завоёванные бизнесы каждого."""
     from bson import ObjectId
     from cityroof import _room_members_view
 
@@ -286,7 +261,8 @@ async def test_room_members_expose_warcoin_and_captured_businesses():
     class FakeUsers:
         async def find_one(self, query, projection=None):
             uid = str(query["_id"])
-            return {"username": f"user-{uid[-4:]}", "warcoin": 500 if uid == u1 else 50, "balance": 0}
+            return {"username": f"user-{uid[-4:]}", "warcoin": 500 if uid == u1 else 50,
+                    "cityroof_reputation": 1300 if uid == u1 else 1000}
 
     class FakeTransactions:
         async def count_documents(self, query):
@@ -314,9 +290,9 @@ async def test_room_members_expose_warcoin_and_captured_businesses():
 
     assert [m["businesses"] for m in members] == [2, 1], "сортировка по захватам"
     assert members[0]["warcoin"] == 500
-    assert members[1]["warcoin"] == 50
+    assert members[0]["reputation"] == 1300
+    assert members[1]["reputation"] == 1000
     assert members[1]["isMe"] is True
-    assert members[0]["activityTier"] > members[1]["activityTier"]
 
 
 @pytest.mark.asyncio
@@ -426,21 +402,12 @@ def test_serialized_business_exposes_dual_shield():
 async def test_dual_shield_absorbs_first_solve_and_requires_second_guess():
     """Верная комбинация сбивает щит, но бизнес не переходит: нужна вторая."""
     from bson import ObjectId
-    from cityroof import _guess_feedback
+    from cityroof import _guess_feedback, _dual_shield_view
 
     secret = [0, 1, 2, 3]
-    business = {
-        "_id": ObjectId(), "slug": "market", "name": "Рынок", "league": "novice",
-        "ownerId": "owner", "protection_level": 0,
-        "dual_shield": {"expires_at": None, "paid": 5_000_000.0},
-    }
-
-    # Логика щита: пока _dual_shield_view даёт запись — решаем «поглощено».
-    # После $unset документа щита захват проходит обычным путём.
-    from cityroof import _dual_shield_view
 
     # Истёкший/отсутствующий щит не мешает захвату.
-    business["dual_shield"] = None
+    business = {"dual_shield": None}
     assert _dual_shield_view(business) is None
 
     # Сам факт решённой комбинации проверяем через обратную связь: ответ
@@ -506,3 +473,29 @@ def test_guess_values_are_zero_based():
 
     assert min(_make_secret(0)["secret"]) >= 0
     assert max(_make_secret(0)["secret"]) < 5
+
+
+@pytest.mark.asyncio
+async def test_change_reputation_clamps_to_bounds():
+    """Репутация зажимается в [1, REPUTATION_MAX] независимо от дельты."""
+    from bson import ObjectId
+    from cityroof import _change_reputation, REPUTATION_MAX
+
+    class FakeUsers:
+        def __init__(self):
+            self.reputation = 1990
+
+        async def find_one_and_update(self, query, update, return_document=None):
+            expr = update[0]["$set"]["cityroof_reputation"]
+            value = self.reputation + expr["$min"][1]["$max"][1]["$add"][1]
+            self.reputation = min(REPUTATION_MAX, max(1, value))
+            return {"cityroof_reputation": self.reputation}
+
+    class FakeDb:
+        users = FakeUsers()
+
+    db = FakeDb()
+    assert await _change_reputation(db, str(ObjectId()), 25) == 2000  # 1990+25 → потолок
+    assert await _change_reputation(db, str(ObjectId()), -15) == 1985
+    db.users.reputation = 5
+    assert await _change_reputation(db, str(ObjectId()), -100) == 1  # не ниже 1

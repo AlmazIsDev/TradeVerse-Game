@@ -212,6 +212,20 @@
   color: var(--color-text-primary);
   font-size: 12px;
 }
+.farm-btn-mini {
+  padding: 4px 8px; font-size: 12px; border-radius: var(--radius-sm);
+}
+.farm-storage-bar {
+  flex: 1; min-width: 40px; max-width: 90px;
+  height: 4px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.farm-storage-bar-fill {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, var(--color-accent), #4da3ff);
+  transition: width .3s;
+}
+.farm-storage-bar-fill[data-full] { background: linear-gradient(90deg, #f87171, #dc2626); }
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin {

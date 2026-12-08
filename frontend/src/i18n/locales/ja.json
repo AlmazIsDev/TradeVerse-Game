@@ -2984,7 +2984,7 @@
     "workersKpiHelp": "現在の作業員と利用可能なスタッフの比較です。スタッフは生産効率に影響します。",
     "workersSaved": "作業員を更新しました: {{count}}",
     "workersHint": "効率 = 作業員 ÷ カタログの必要人数（最大 ×2）。作業員がいなければ生産はありません。",
-    "food": "食料（パン）",
+    "food": "作業員の食料",
     "foodBuy": "パンを注文",
     "foodStock": "パンの在庫",
     "foodHint": "作業員は 1 時間あたり 0.5 kg のパンを食べます。満腹時 ×1.0、空腹時 ×0.6。",
@@ -2999,6 +2999,8 @@
     "haulNow": "トラックを出発させる",
     "truckBusy": "輸送中",
     "sell": "売却",
+    "sellQuarter": "25%売却",
+    "sellAllShort": "全部",
     "sellHint": "価格: 1 単位あたり ${{price}}",
     "recipe": "レシピ: {{consumes}} 小麦/時 → {{produces}} パン/時（全作業員）",
     "efficiency": "効率",
@@ -3019,7 +3021,11 @@
     "res_gold": "金",
     "res_diamond": "ダイヤモンド",
     "res_wood": "木材",
-    "res_processed_wood": "加工木材"
+    "res_processed_wood": "加工木材",
+    "hireCost": "採用：1人 ${{cost}}",
+    "salaryPerH": "給与：1人 ${{salary}}/時",
+    "payrollNow": "現在",
+    "workersHired": "{{hired}}人採用（${{cost}}）：{{count}}/{{max}}"
   },
   "rename": {
     "title": "名前を変更",

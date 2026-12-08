@@ -3116,7 +3116,7 @@
     "workersKpiHelp": "Current workers versus available staff; staff affects production efficiency.",
     "workersSaved": "Workers updated: {{count}}",
     "workersHint": "Efficiency = workers/catalog crew (max ×2). No workers — no production.",
-    "food": "Food (bread)",
+    "food": "Worker food",
     "foodBuy": "Order bread",
     "foodStock": "Bread stock",
     "foodHint": "Each worker eats 0.5 kg of bread per hour. Fed ×1.0, hungry ×0.6.",
@@ -3131,6 +3131,8 @@
     "haulNow": "Dispatch trucks",
     "truckBusy": "On route",
     "sell": "Sell",
+    "sellQuarter": "Sell 25%",
+    "sellAllShort": "All",
     "sellHint": "Price: ${{price}} per unit",
     "recipe": "Recipe: {{consumes}} wheat/h → {{produces}} bread/h (full crew)",
     "efficiency": "Efficiency",
@@ -3151,7 +3153,11 @@
     "res_gold": "Gold",
     "res_diamond": "Diamond",
     "res_wood": "Wood",
-    "res_processed_wood": "Processed wood"
+    "res_processed_wood": "Processed wood",
+    "hireCost": "Hiring: ${{cost}} per worker",
+    "salaryPerH": "Salary: ${{salary}}/h per worker",
+    "payrollNow": "Now",
+    "workersHired": "Hired {{hired}} for ${{cost}}: {{count}}/{{max}}"
   },
   "rename": {
     "title": "Rename",

@@ -118,9 +118,10 @@ def _volume_per_cell(crop_id: str) -> float:
 
 
 def _storage_cap(level: int = 1) -> int:
-    """Ёмкость склада поля на культуру; уровень (1..10) качается в production.py."""
+    """Ёмкость склада поля на культуру (прокачки нет — аргумент оставлен
+    ради мест вызова)."""
     cfg = _cfg()
-    return int(cfg["storage_slots_per_resource"] * max(1, int(level)))
+    return int(cfg["storage_slots_per_resource"])
 
 
 def _crop_unit_price(crop_id: str, econ: dict) -> float:
@@ -234,11 +235,8 @@ async def get_my_farm(
             await _get_or_create_field(db, user_id, aid)
 
     fields = []
-    prods = {str(a["_id"]): (a.get("prod") or {}) for a in await db.user_assets.find(
-        {"userId": user_id, "type": "source", "category": "field"}, {"prod": 1}).to_list(100)}
     async for f in db.user_fields.find({"userId": user_id}):
-        level = max(1, int(prods.get(str(f.get("assetId")), {}).get("storageLevel", 1)))
-        fields.append(_serialize_field(f, cfg, _storage_cap(level)))
+        fields.append(_serialize_field(f, cfg, _storage_cap()))
 
     machines = []
     async for h in db.user_hardware.find(
@@ -478,7 +476,6 @@ async def harvest(
     )
     prod = (asset or {}).get("prod") or {}
     workers = int(prod.get("workers", 0))
-    level = max(1, int(prod.get("storageLevel", 1)))
     # В отличие от production.py: без найма урожай ×1; с наймом — workers/штат
     # (потолок ×2), ×0.6 без еды.
     yield_mult = 1.0
@@ -488,6 +485,7 @@ async def harvest(
 
     storage = field.setdefault("storage", {})
     total_by_crop: dict[str, float] = {}
+    cap = _storage_cap()
     for idx in ready_indices:
         c = cells[idx]
         crop = c.get("crop")
@@ -495,7 +493,6 @@ async def harvest(
             c["status"] = "empty"; c["crop"] = None; c["planted_at"] = None; c["ready_at"] = None
             continue
         volume = _volume_per_cell(crop) * yield_mult
-        cap = _storage_cap(level)
         current = float(storage.get(crop, 0.0) or 0.0)
         if current + volume > cap:
             # Склад полон — клетка остаётся с урожаем.

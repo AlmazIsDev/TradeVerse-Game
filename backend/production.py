@@ -108,14 +108,14 @@ def _prod_state(asset: dict) -> dict:
 
 
 def _storage_cap(asset: dict) -> float:
-    """Ёмкость = meta.capacity × уровень (1..10). У поля не используется: его
-    склад копится в farm.py (тот же prod.storageLevel)."""
+    """Ёмкость = meta.capacity (прокачки нет: storage-upgrade удалён).
+    У поля не используется: его склад копится в farm.py."""
     meta = asset.get("meta") or {}
     cap = float(meta.get("capacity") or 0)
     if cap <= 0:
         return 0.0
-    level = max(1, int((asset.get("prod") or {}).get("storageLevel", 1)))
-    return cap * level
+    # storageLevel в старых документах мог быть >1 — игнорируем, кроме совместимости формул нет.
+    return cap
 
 
 def _warehouse_cap(asset: dict) -> float:
@@ -178,7 +178,6 @@ def _serialize_unit(asset: dict, prod: dict) -> dict:
         "foodDemandPerH": round(int(prod.get("workers", 0)) * float(_cfg()["food_per_worker_per_h"]), 2),
         "storage": {k: round(float(v), 2) for k, v in (prod.get("storage") or {}).items()},
         "storageCap": _storage_cap(asset),
-        "storageUpgradeCost": _storage_upgrade_cost(asset),
         "destinationId": prod.get("destinationId"),
         "inputId": prod.get("inputId"),
         "trucks": prod.get("trucks"),
@@ -247,13 +246,6 @@ def _resource_price(res: str, econ: dict) -> float:
 def _food_unit_price(econ: dict) -> float:
     """Закупка 1 кг хлеба для работников."""
     return _resource_price("bread", econ)
-
-
-def _storage_upgrade_cost(asset: dict) -> float:
-    """Следующий уровень = price × storage_cost_pct × новый уровень."""
-    level = max(1, int((asset.get("prod") or {}).get("storageLevel", 1)))
-    pct = float(_cfg()["storage_cost_pct"])
-    return round(float(asset.get("price", 0)) * pct * (level + 1), 2)
 
 
 # ── Хранилище: списание/зачисление с потолком ─────────────────────────────────
@@ -604,8 +596,8 @@ def _apply_production(asset: dict, prod: dict, elapsed_h: float) -> float:
 
 
 async def tick(db: AsyncIOMotorDatabase) -> None:
-    """Тик планировщика: фуры, выпуск, еда. Еда списывается всегда при работниках —
-    даже когда хранилище полно и выпуска нет."""
+    """Тик планировщика: фуры, выпуск, еда, зарплата. Еда списывается всегда при
+    работниках — даже когда хранилище полно и выпуска нет."""
     cfg = _cfg()
     now = _now()
     await _tick_arrivals(db, now)
@@ -634,8 +626,17 @@ async def tick(db: AsyncIOMotorDatabase) -> None:
         food_used = min(food_used, float(p.get("food", 0.0)))
         inc = _storage_delta_inc("prod.storage", before, p["storage"])
         inc["prod.food"] = -round(food_used, 2)
+        setops: dict = {}
+        # Зарплата: $/ч × работников × elapsed. Не хватило на балансе — увольняем
+        # всех разом (без частичной выплаты: проще и предсказуемее для игрока).
+        if workers > 0 and elapsed_h > 0:
+            payroll = round(float(cfg["worker_salary_per_h"]) * workers * elapsed_h, 2)
+            new_balance = await adjust_balance(db, str(unit["userId"]), -payroll)
+            if new_balance is None:
+                payroll = 0.0
+                setops["prod.workers"] = 0
         await db.user_assets.update_one({"_id": unit["_id"]},
-                                        {"$set": {"prod.ticked_at": now}, "$inc": inc})
+                                        {"$set": {"prod.ticked_at": now, **setops}, "$inc": inc})
 
 
 # ── Загрузка/валидация юнитов ─────────────────────────────────────────────────
@@ -676,9 +677,8 @@ async def overview(
     fields = []
     async for a in db.user_assets.find({"userId": user_id, "type": "source", "category": "field"}):
         fdoc = await db.user_fields.find_one({"assetId": str(a["_id"])})
-        level = max(1, int((a.get("prod") or {}).get("storageLevel", 1)))
         from game_balance import current
-        cap = float(current("farm")["storage_slots_per_resource"]) * level
+        cap = float(current("farm")["storage_slots_per_resource"])
         fields.append({
             "id": str(a["_id"]), "name": a.get("name"),
             "storage": {k: round(float(v), 2) for k, v in ((fdoc or {}).get("storage") or {}).items()},
@@ -692,6 +692,8 @@ async def overview(
         "fields": fields,
         "prices": prices,
         "tripMinutes": _cfg()["trip_minutes"],
+        "hireWorkerCost": float(_cfg()["hire_worker_cost"]),
+        "workerSalaryPerH": float(_cfg()["worker_salary_per_h"]),
     }
 
 
@@ -773,10 +775,11 @@ async def set_config(
                 {"_id": ObjectId(payload.destinationId), "userId": user_id})
             if not target:
                 raise HTTPException(status.HTTP_404_NOT_FOUND, "Получатель не найден")
-            ok = _is_warehouse(target) or (is_bakery and False) or (not is_bakery and _is_bakery(target))
+            ok = _is_warehouse(target) or (is_bakery and False) \
+                or (not is_bakery and (_is_bakery(target) or _is_recipe_output_factory(target, "gpu")))
             if not ok:
                 raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                                    "Получателем может быть склад (или пекарня — для пшеницы с поля)")
+                                    "Получателем может быть склад, пекарня (для пшеницы) или завод видеокарт")
             setops["prod.destinationId"] = str(target["_id"])
     if payload.inputId is not None:
         if not is_bakery:
@@ -840,14 +843,30 @@ async def set_workers(
     current_user: dict = Depends(require_allowed("assets")),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ):
-    """Нанять/уволить работников (0..50). Эффективность = workers/штат (×2 max)."""
+    """Нанять/уволить работников (0..50). Наём платный (hire_worker_cost за
+    каждого нового), уволить бесплатно. Эффективность = workers/штат (×2 max)."""
     user_id = str(current_user["_id"])
     unit = await _load_unit(db, user_id, unit_id)
     if _is_warehouse(unit):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "У склада нет работников")
+    p = _prod_state(unit)
+    current = int(p.get("workers", 0))
+    hired = payload.workers - current
+    cost = 0.0
+    if hired > 0:
+        cost = round(float(_cfg()["hire_worker_cost"]) * hired, 2)
+        new_balance = await adjust_balance(db, user_id, -cost)
+        if new_balance is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                                f"Недостаточно средств: наём {hired} работн. стоит ${cost:,.0f}")
+        await record_transaction(
+            db, user_id, EXPENSE, cost, CAT_SOURCE,
+            f"Наём {hired} работн.: {unit.get('name')}",
+            balance_after=new_balance, meta={"unitId": unit_id, "hired": hired},
+        )
     await db.user_assets.update_one(
         {"_id": unit["_id"]}, {"$set": {"prod.workers": payload.workers}})
-    return {"ok": True, "workers": payload.workers}
+    return {"ok": True, "workers": payload.workers, "cost": cost}
 
 
 @router.post("/{unit_id}/food")
@@ -878,38 +897,6 @@ async def buy_food(
         balance_after=new_balance, meta={"unitId": unit_id, "kg": payload.qty},
     )
     return {"ok": True, "qty": payload.qty, "unitPrice": unit_price, "total": total, "balance": new_balance}
-
-
-@router.post("/{unit_id}/storage-upgrade")
-async def upgrade_storage(
-    unit_id: str,
-    current_user: dict = Depends(require_allowed("assets")),
-    db: AsyncIOMotorDatabase = Depends(get_db),
-):
-    """Прокачка хранилища юнита (до 10 уровня): ёмкость = capacity × уровень."""
-    user_id = str(current_user["_id"])
-    unit = await _load_unit(db, user_id, unit_id)
-    if _is_warehouse(unit):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "Склад не качается — вместимость задаётся площадью")
-    p = _prod_state(unit)
-    level = int(p.get("storageLevel", 1))
-    if level >= _cfg()["storage_max_level"]:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            f"Максимальный уровень хранилища — {_cfg()['storage_max_level']}")
-    cost = _storage_upgrade_cost(unit)
-    new_balance = await adjust_balance(db, user_id, -cost)
-    if new_balance is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Недостаточно средств")
-    await db.user_assets.update_one(
-        {"_id": unit["_id"]}, {"$set": {"prod.storageLevel": level + 1}})
-    cat = CAT_FACTORY if _is_bakery(unit) else CAT_SOURCE
-    await record_transaction(
-        db, user_id, EXPENSE, cost, cat,
-        f"Хранилище ур.{level + 1}: {unit.get('name')}",
-        balance_after=new_balance, meta={"unitId": unit_id, "level": level + 1},
-    )
-    return {"ok": True, "level": level + 1, "cost": cost, "balance": new_balance}
 
 
 class PricePctBody(BaseModel):
@@ -1538,14 +1525,14 @@ async def haul_now(
 
 # ── Self-check ────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    # Ёмкость хранилища растёт по уровню, потолок 10.
+    # Ёмкость хранилища фиксирована (прокачка удалена).
     unit = {"type": "source", "category": "mine", "price": 3500000,
             "employees": 8, "meta": {"resource": "metal", "outputPerHour": 600, "capacity": 50000}}
     p = _prod_state(unit)
     assert p["storageLevel"] == 1 and p["workers"] == 0 and p["food"] == 0.0
     assert _storage_cap(unit) == 50000.0
     p["storageLevel"] = 10
-    assert _storage_cap({**unit, "prod": p}) == 500000.0
+    assert _storage_cap({**unit, "prod": p}) == 50000.0
 
     # Эффективность: без работников производство стоит; штат (8) → ×1; потолок ×2.
     assert _workers_factor(0, unit) == 0.0
@@ -1562,16 +1549,16 @@ if __name__ == "__main__":
     assert p2["storage"]["metal"] == 600.0, p2["storage"]
     assert used == 8 * 0.5  # 8 работников × 0.5 кг/ч
 
-    # Пекарня: 240 кг пшеницы → 120 кг хлеба, потребление ограничено запасом.
+    # Пекарня: 360 кг пшеницы → 120 кг хлеба (рецепт 3:1), потребление ограничено запасом.
     bakery = {"type": "factory", "price": 1200000, "employees": 20,
-              "meta": {"produces": "bread", "input": "wheat", "outputPerHour": 120, "consumesPerHour": 240, "capacity": 30000}}
+              "meta": {"produces": "bread", "input": "wheat", "outputPerHour": 120, "consumesPerHour": 360, "capacity": 30000}}
     pb = _prod_state(bakery)
     pb["workers"] = 20
     pb["food"] = 50.0
     pb["storage"] = {"wheat": 1000.0}
     _apply_production(bakery, pb, 1.0)
     assert pb["storage"]["bread"] == 120.0, pb["storage"]
-    assert pb["storage"]["wheat"] == 760.0, pb["storage"]
+    assert pb["storage"]["wheat"] == 640.0, pb["storage"]
 
     gpu_plant_check = {"type": "factory", "price": 250000, "employees": 24,
                        "meta": {"produces": "gpu", "outputPerHour": 4, "capacity": 20000}}
@@ -1612,7 +1599,7 @@ if __name__ == "__main__":
 async def migrate_owned_infra(db) -> None:
     import assets as assets_module
     from database import find_config_by_key, upsert_config
-    key = "production_rework_v2"
+    key = "production_rework_v3"   # v3: перебаланс добычи (поле 1800, лесопилка 2 жилы, пекарня 3:1)
     if await find_config_by_key(db, key):
         return
     n = 0

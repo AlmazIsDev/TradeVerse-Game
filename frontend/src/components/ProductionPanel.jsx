@@ -1,6 +1,6 @@
 // ProductionPanel · управление производством: источник (шахта/лесопилка/поле),
 // пекарня и склад. Рендерится из MyAssetsTab. Данные: GET /api/production/overview.
-// Действия: POST /api/production/{id}/{config,trucks,workers,food,storage-upgrade,
+// Действия: POST /api/production/{id}/{config,trucks,workers,food,
 // sell,haul-now} — см. вызовы в теле файла.
 
 import { useState, useEffect, useCallback } from 'react'
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronLeft, Package, Users, Wheat, Truck, Coins, Info, Loader2, AlertTriangle, Send, RefreshCw } from 'lucide-react'
 import {
   fetchProductionOverview, setProductionConfig, setProductionTrucks,
-  setProductionWorkers, buyProductionFood, upgradeProductionStorage,
+  setProductionWorkers, buyProductionFood,
   sellProductionResource, productionHaulNow,
   setComponentPrice, sellComponents,
 } from '../services/api'
@@ -25,6 +25,12 @@ const RES_EMOJI = {
 
 const TYPE_LABEL = {
   mine: '⛏️', sawmill: '🪵', field: '🌾', bakery: '🍞', warehouse: '🏬',
+}
+
+// Занятость склада в % (для KPI и прогресс-бара).
+function storagePct(unit) {
+  const used = Object.values(unit?.storage || {}).reduce((sum, qty) => sum + Number(qty || 0), 0)
+  return Math.round((used / Math.max(1, unit?.storageCap || 1)) * 100)
 }
 
 function ProductionSellRow({ unitId, res, price, value, busy, onChange, onSell, t }) {
@@ -77,6 +83,8 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
   const warehouse = data?.warehouses?.find(w => w.id === unitId) || null
   const trucks = data?.trucks || []
   const prices = data?.prices || {}
+  const hireCost = data?.hireWorkerCost || 0
+  const salaryPerH = data?.workerSalaryPerH || 0
   // Склад поля (user_fields) — для отображения урожая в панели поля.
   const fieldStore = unit?.category === 'field'
     ? (data?.fields?.find(f => f.id === unit.id)?.storage || {})
@@ -98,17 +106,22 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
 
   const saveWorkers = () => {
     const count = Math.max(0, Math.min(unit.maxWorkers, Math.floor(Number(workersInput) || 0)))
-    return runAction(
-      () => setProductionWorkers(unit.id, count),
-      t('prod.workersSaved', { count, defaultValue: `Работники обновлены: ${count}/${unit.maxWorkers}` }),
-    )
+    const hired = count - unit.workers
+    const msg = hired > 0
+      ? t('prod.workersHired', { count, hired, cost: formatMoney(hired * hireCost), defaultValue: `Нанято ${hired} за $${formatMoney(hired * hireCost)}: ${count}/${unit.maxWorkers}` })
+      : t('prod.workersSaved', { count, defaultValue: `Работники обновлены: ${count}/${unit.maxWorkers}` })
+    return runAction(() => setProductionWorkers(unit.id, count), msg)
   }
 
-  // Список получателей для источника: склады (+ пекарня — только для пшеницы).
+  // Список получателей для источника: склады (+ пекарня — для пшеницы,
+  // + GPU-завод — металлы и древесина идут в рецепт напрямую).
   const destinationOptions = []
   for (const w of (data?.warehouses || [])) destinationOptions.push(w)
-  if (unit && !unit.isBakery && unit.resource === 'wheat') {
-    for (const u of (data?.units || [])) if (u.isBakery) destinationOptions.push(u)
+  if (unit && !unit.isBakery) {
+    for (const u of (data?.units || [])) {
+      if (u.isBakery && unit.resource === 'wheat') destinationOptions.push(u)
+      if (u.isGpuPlant) destinationOptions.push(u)
+    }
   }
 
   const inputOptions = []
@@ -153,7 +166,12 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
         <div className="source-kpi-grid">
           <div className="source-kpi"><span>{t('prod.output')}<Tooltip text={t('prod.outputHelp')} /></span><strong>{unit.outputPerHour || 0}<small>/ч</small></strong></div>
           <div className="source-kpi"><span>{t('prod.workers')}<Tooltip text={t('prod.workersKpiHelp')} /></span><strong>{unit.workers}/{unit.maxWorkers}</strong></div>
-          <div className="source-kpi"><span>{t('prod.capacity')}<Tooltip text={t('prod.capacityHelp')} /></span><strong>{Math.round((Object.values(unit.storage || {}).reduce((sum, qty) => sum + Number(qty || 0), 0) / Math.max(1, unit.storageCap || 1)) * 100)}<small>%</small></strong></div>
+          <div className="source-kpi source-kpi-cap"><span>{t('prod.capacity')}<Tooltip text={t('prod.capacityHelp')} /></span>
+            <strong>{storagePct(unit)}<small>%</small></strong>
+            <div className="source-kpi-bar"><div className="source-kpi-bar-fill"
+              style={{ width: `${Math.min(100, storagePct(unit))}%` }}
+              data-full={storagePct(unit) >= 90 ? '1' : undefined} /></div>
+          </div>
         </div>
       )}
 
@@ -162,40 +180,20 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
       {unit && (
         <>
           <section className="farm-block">
-            <h3><Package size={16} /> {t('prod.storage', 'Хранилище')} · {t('prod.storageLevel', { level: unit.storageLevel })}</h3>
+            <h3><Package size={16} /> {t('prod.storage', 'Хранилище')}</h3>
             <div className="farm-storage-list">
               {Object.entries(unit.storage || {}).length === 0 && Object.entries(fieldStore || {}).length === 0 && (
                 <p className="farm-hint"><Info size={12} /> {t('prod.nothingToSell', 'Склад пуст')}</p>
               )}
               {Object.entries(fieldStore || unit.storage || {}).map(([res, qty]) => (
-                <div key={res} className="farm-storage-row">
-                  <span className="farm-storage-name">
-                    <span>{RES_EMOJI[res] || '📦'}</span>
-                    {t(`prod.res_${res}`, res)}
-                  </span>
-                  <span className="farm-storage-qty">{qty} / {unit.storageCap}</span>
-                  <span className="farm-storage-actions">
-                    <ProductionSellRow unitId={unitId} res={res} price={prices[res] || 0}
-                      value={sellQty[`${unitId}:${res}`] ?? ''} busy={busy} t={t}
-                      onChange={e => setSellQty(s => ({ ...s, [`${unitId}:${res}`]: e.target.value }))}
-                      onSell={() => {
-                        const qty = Number(sellQty[`${unitId}:${res}`]) || 0
-                        if (qty <= 0) return
-                        runAction(() => sellProductionResource(unitId, res, qty), t('prod.sell', 'Продано'))
-                        setSellQty(s => ({ ...s, [`${unitId}:${res}`]: '' }))
-                      }} />
-                  </span>
-                </div>
+                <StorageRow key={res} res={res} qty={qty} cap={unit.storageCap}
+                  price={prices[res] || 0} sellKey={`${unitId}:${res}`} showQuickSell />
               ))}
             </div>
             <p className="farm-price">
               {unit.outputPerHour > 0 && !unit.isBakery && (
-                <>{t('market.productionPerHour', 'Производство/ч')}: <b>{unit.outputPerHour}</b>{' · '}</>
+                <>{t('market.productionPerHour', 'Производство/ч')}: <b>{unit.outputPerHour}</b></>
               )}
-              <button className="farm-btn" disabled={busy || unit.storageLevel >= 10}
-                onClick={() => runAction(() => upgradeProductionStorage(unit.id), t('prod.storageUpgrade', 'Улучшить хранилище'))}>
-                {unit.storageLevel >= 10 ? t('prod.storageMax', 'Максимальный уровень') : `${t('prod.storageUpgrade', 'Улучшить хранилище')} ($${formatMoney(unit.storageUpgradeCost)})`}
-              </button>
             </p>
           </section>
 
@@ -216,10 +214,15 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
               {t('prod.efficiency')}: <b>{efficiencyPct(unit)}%</b>
               {unit.employees > 0 && <> · {t('myassets.staff', 'Штат')}: {unit.employees} · {t('myassets.hired', 'Нанято')}: {unit.workers}/{unit.maxWorkers}</>}
             </p>
+            <p className="farm-price">
+              {t('prod.hireCost', { cost: formatMoney(hireCost), defaultValue: `Наём: $${formatMoney(hireCost)} за работника` })}
+              {' · '}{t('prod.salaryPerH', { salary: formatMoney(salaryPerH), defaultValue: `Зарплата: $${formatMoney(salaryPerH)}/ч за работника` })}
+              {unit.workers > 0 && <> · {t('prod.payrollNow', 'Сейчас')}: <b>−${formatMoney(unit.workers * salaryPerH)}/ч</b></>}
+            </p>
           </section>
 
           <section className="farm-block">
-            <h3><Wheat size={16} /> {t('prod.food', 'Еда (хлеб)')}</h3>
+            <h3><Wheat size={16} /> {t('prod.food', 'Питание работников')}</h3>
             <p className="farm-hint"><Info size={12} /> {t('prod.foodHint')}</p>
             <p className="farm-price">
               {t('prod.foodStock')}: <b>{unit.food} {t('myassets.kg', 'кг')}</b>
@@ -331,6 +334,47 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
     </div>
   )
 
+  // Строка ресурса: имя, количество (с прогресс-баром, если есть cap), продажа.
+  function StorageRow({ res, qty, cap, price, sellKey, showQuickSell = false }) {
+    const value = sellQty[sellKey] ?? ''
+    const pct = cap ? Math.min(100, (Number(qty) / Math.max(1, cap)) * 100) : null
+    const sell = fraction => {
+      const n = fraction ? Math.floor(Number(qty) * fraction) : Number(value) || 0
+      if (n <= 0) return
+      runAction(() => sellProductionResource(unitId, res, n), t('prod.sell', 'Продано'))
+      setSellQty(s => ({ ...s, [sellKey]: '' }))
+    }
+    return (
+      <div className="farm-storage-row">
+        <span className="farm-storage-name">
+          <span>{RES_EMOJI[res] || '📦'}</span>
+          {t(`prod.res_${res}`, res)}
+          {pct != null && (
+            <span className="farm-storage-bar"><span className="farm-storage-bar-fill"
+              style={{ width: `${pct}%` }} data-full={pct >= 90 ? '1' : undefined} /></span>
+          )}
+        </span>
+        <span className="farm-storage-qty">{qty}{cap ? ` / ${cap}` : ''}</span>
+        <span className="farm-storage-actions">
+          {showQuickSell && Number(qty) > 0 && (
+            <>
+              <button className="farm-btn farm-btn-mini" disabled={busy}
+                title={t('prod.sellQuarter', 'Продать 25%')}
+                onClick={() => sell(0.25)}>25%</button>
+              <button className="farm-btn farm-btn-mini" disabled={busy}
+                title={t('prod.sellAll', 'Продать всё')}
+                onClick={() => sell(1)}>{t('prod.sellAllShort', 'Всё')}</button>
+            </>
+          )}
+          <ProductionSellRow unitId={unitId} res={res} price={price}
+            value={value} busy={busy} t={t}
+            onChange={e => setSellQty(s => ({ ...s, [sellKey]: e.target.value }))}
+            onSell={() => sell(0)} />
+        </span>
+      </div>
+    )
+  }
+
   function TruckRow({ truck, slot }) {
     const assigned = (unit.trucks?.[slot] || []).includes(truck.id)
     const isBusy = !!truck.hauling?.until && new Date(truck.hauling.until) > new Date()
@@ -370,24 +414,8 @@ function ProductionPanel({ unitId, onBack, balance = 0, onBalanceChange }) {
           <p className="farm-hint"><Info size={12} /> {t('prod.nothingToSell', 'Склад пуст — ждёт поставок от источников')}</p>
         )}
         {entries.map(([res, qty]) => (
-          <div key={res} className="farm-storage-row">
-            <span className="farm-storage-name">
-              <span>{RES_EMOJI[res] || '📦'}</span>
-              {t(`prod.res_${res}`, res)}
-            </span>
-            <span className="farm-storage-qty">{qty}</span>
-            <span className="farm-storage-actions">
-              <ProductionSellRow unitId={unitId} res={res} price={prices[res] || 0}
-                        value={sellQty[`${unitId}:${res}`] ?? ''} busy={busy} t={t}
-                        onChange={e => setSellQty(s => ({ ...s, [`${unitId}:${res}`]: e.target.value }))}
-                        onSell={() => {
-                          const qty = Number(sellQty[`${unitId}:${res}`]) || 0
-                          if (qty <= 0) return
-                          runAction(() => sellProductionResource(unitId, res, qty), t('prod.sell', 'Продано'))
-                          setSellQty(s => ({ ...s, [`${unitId}:${res}`]: '' }))
-                        }} />
-            </span>
-          </div>
+          <StorageRow key={res} res={res} qty={qty} price={prices[res] || 0}
+            sellKey={`${unitId}:${res}`} />
         ))}
       </section>
     )

@@ -345,8 +345,10 @@ _ADMIN_MARKET_FACTORIES = [
                                "outputPerHour": 120, "consumesPerHour": 240, "capacity": 30000}},
 ]
 
-# Источники копят РЕСУРС в хранилище (production.py), а не деньги; цены/добыча/
-# ёмкость ×100 — окупаемость ~4 суток при штатном составе.
+# Источники копят РЕСУРС в хранилище (production.py), а не деньги.
+# Окупаемость выровнена в коридор ~5–10 суток при штатном составе:
+# шахта 121ч, поле 110ч (2.2M/($8×1800)), лесопилка 120ч (4.8M/($40×800)).
+# Поле делает 1800/ч (не 800): пшеница нужна пекарне (2:1) и дешёвая сама по себе.
 _ADMIN_MARKET_SOURCES = [
     {"slug": "admin-src-mine-1", "type": TYPE_SOURCE, "category": "mine", "name": "Шахта",
      "rarity": "common", "price": 3500000, "income_per_hour": 0, "upkeep_per_hour": 0,
@@ -354,13 +356,17 @@ _ADMIN_MARKET_SOURCES = [
      # Состав жил: metal базовый, copper/bronze — попутная добыча (доли выпуска).
      "meta": {"resource": "metal",
               "resources": {"metal": 0.6, "copper": 0.3, "bronze": 0.1},
-              "outputPerHour": 600, "capacity": 50000}},
+              "outputPerHour": 500, "capacity": 50000}},
     {"slug": "admin-src-field-1", "type": TYPE_SOURCE, "category": "field", "name": "Поле",
      "rarity": "common", "price": 2200000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 6, "meta": {"resource": "wheat", "outputPerHour": 800, "capacity": 60000}},
+     "employees": 6, "meta": {"resource": "wheat", "outputPerHour": 1800, "capacity": 60000}},
     {"slug": "admin-src-sawmill-1", "type": TYPE_SOURCE, "category": "sawmill", "name": "Лесопилка",
      "rarity": "uncommon", "price": 4800000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 10, "meta": {"resource": "wood", "outputPerHour": 500, "capacity": 45000}},
+     "employees": 10,
+     # Обработка части досок на месте: иначе processed_wood (рецепт GPU) неоткуда взять.
+     "meta": {"resource": "wood",
+              "resources": {"wood": 0.7, "processed_wood": 0.3},
+              "outputPerHour": 800, "capacity": 45000}},
 ]
 
 # 16 складов, шкала площади 50..100000 м²; цена/rarity — формула adminCatalog.js.
@@ -1185,15 +1191,17 @@ def _fallback_factory(slug: str) -> Optional[dict]:
                 "name": "Пекарня", "rarity": "rare", "price": 1200000,
                 "income_per_hour": 0, "upkeep_per_hour": 0, "employees": 20,
                 "meta": {"produces": "bread", "input": "wheat",
-                         "outputPerHour": 120, "consumesPerHour": 240, "capacity": 30000}}
+                         "outputPerHour": 120, "consumesPerHour": 360, "capacity": 30000}}
 
 
 def _fallback_source(slug: str) -> Optional[dict]:
+    # Цифры синхронизированы с _ADMIN_MARKET_SOURCES (баланс ~110–125 ч окупаемости).
     SRC = {
         "admin-src-mine-1": ("Шахта", "common", 3500000, 8,
-                             {"metal": 0.6, "copper": 0.3, "bronze": 0.1}, 600, 50000),
-        "admin-src-field-1": ("Поле", "common", 2200000, 6, "wheat", 800, 60000),
-        "admin-src-sawmill-1": ("Лесопилка", "uncommon", 4800000, 10, "wood", 500, 45000),
+                             {"metal": 0.6, "copper": 0.3, "bronze": 0.1}, 500, 50000),
+        "admin-src-field-1": ("Поле", "common", 2200000, 6, "wheat", 1800, 60000),
+        "admin-src-sawmill-1": ("Лесопилка", "uncommon", 4800000, 10,
+                             {"wood": 0.7, "processed_wood": 0.3}, 800, 45000),
     }
     info = SRC.get(slug)
     if not info:

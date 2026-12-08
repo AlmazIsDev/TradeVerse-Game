@@ -1541,9 +1541,6 @@ export async function buyProductionFood(unitId, qty) {
     method: 'POST', body: JSON.stringify({ qty }),
   })
 }
-export async function upgradeProductionStorage(unitId) {
-  return request(`/api/production/${unitId}/storage-upgrade`, { method: 'POST' })
-}
 export async function sellProductionResource(unitId, resource, qty) {
   return request(`/api/production/${unitId}/sell`, {
     method: 'POST', body: JSON.stringify({ resource, qty }),

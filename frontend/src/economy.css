@@ -581,6 +581,16 @@
 .source-kpi span { display: block; color: var(--color-text-secondary); font-size: 12px; margin-bottom: 5px; }
 .source-kpi strong { color: var(--color-text-primary); font-size: 20px; line-height: 1; }
 .source-kpi small { color: var(--color-text-secondary); font-size: 12px; margin-left: 2px; }
+.source-kpi-bar {
+  margin-top: 8px; height: 6px; border-radius: 999px;
+  background: rgba(255,255,255,0.08); overflow: hidden;
+}
+.source-kpi-bar-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-accent), #4da3ff);
+  transition: width .3s;
+}
+.source-kpi-bar-fill[data-full] { background: linear-gradient(90deg, #f87171, #dc2626); }
 .leaderboard-sorts { display: flex; flex-wrap: wrap; gap: var(--spacing-xs); margin-bottom: var(--spacing-lg); }
 .leaderboard-table { display: flex; flex-direction: column; gap: var(--spacing-xs); }
 .leaderboard-row {

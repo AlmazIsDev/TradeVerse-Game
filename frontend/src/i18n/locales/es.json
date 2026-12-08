@@ -3066,7 +3066,7 @@
     "workersKpiHelp": "Trabajadores actuales frente al personal disponible; el personal afecta a la eficiencia de producciГіn.",
     "workersSaved": "Trabajadores actualizados: {{count}}",
     "workersHint": "Eficiencia = trabajadores/dotaciГіn del catГЎlogo (mГЎx. Г—2). Sin trabajadores вЂ” no hay producciГіn.",
-    "food": "Alimento (pan)",
+    "food": "Alimento de trabajadores",
     "foodBuy": "Pedir pan",
     "foodStock": "Stock de pan",
     "foodHint": "Cada trabajador consume 0,5 kg de pan por hora. Alimentados Г—1,0, hambrientos Г—0,6.",
@@ -3081,6 +3081,8 @@
     "haulNow": "Enviar camiones",
     "truckBusy": "En ruta",
     "sell": "Vender",
+    "sellQuarter": "Vender 25%",
+    "sellAllShort": "Todo",
     "sellHint": "Precio: ${{price}} por unidad",
     "recipe": "Receta: {{consumes}} trigo/h в†’ {{produces}} pan/h (dotaciГіn completa)",
     "efficiency": "Eficiencia",
@@ -3101,7 +3103,11 @@
     "res_gold": "Oro",
     "res_diamond": "Diamante",
     "res_wood": "Madera",
-    "res_processed_wood": "Madera procesada"
+    "res_processed_wood": "Madera procesada",
+    "hireCost": "Contratación: ${{cost}} por trabajador",
+    "salaryPerH": "Salario: ${{salary}}/h por trabajador",
+    "payrollNow": "Ahora",
+    "workersHired": "Contratados {{hired}} por ${{cost}}: {{count}}/{{max}}"
   },
   "rename": {
     "title": "Renombrar",

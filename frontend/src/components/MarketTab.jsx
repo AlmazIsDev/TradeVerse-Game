@@ -29,16 +29,15 @@ const CATEGORIES = [
   { id: 'all', icon: LayoutGrid },
   { id: 'realestate', icon: Home },
   { id: 'business', icon: Briefcase },
+  { id: 'factory', icon: Factory },
+  { id: 'source', icon: Mountain },
   { id: 'warehouse', icon: Warehouse },
 ]
 
 // Разделы витрины, временно закрытые на доработку бэкенда. Вкладки скрыты из
 // тулбара, а прямой переход (старое сохранённое состояние/ссылка) показывает
 // заглушку «Раздел временно недоступен» вместо карточек.
-const TEMP_UNAVAILABLE_CATEGORIES = {
-  factory: Factory,
-  source: Mountain,
-}
+const TEMP_UNAVAILABLE_CATEGORIES = {}
 
 // Разрешённые slug-и вкладки «Рынок»: только admin-* из adminCatalog.js.
 // Остальные (старые базовые дома/бизнесы, itstudio_*, media_holding, машины)
@@ -180,6 +179,8 @@ const FAC_PRODUCES_EMOJI = {
 
 const SRC_RESOURCE_EMOJI = {
   metal: '⛓️',
+  copper: '🟠',
+  bronze: '🟤',
   food: '🌾',
   wood: '🪵',
   stone: '🪨',
@@ -377,6 +378,8 @@ function MarketTab({ balance = 0, onBalanceChange }) {
                 <Icon size={14} /> {c.id === 'all' ? t('common.all')
                   : c.id === 'realestate' ? t('market.cat_realestate', 'Недвижимость')
                   : c.id === 'business' ? t('market.cat_business', 'Бизнесы')
+                  : c.id === 'factory' ? t('market.cat_factories', 'Заводы')
+                  : c.id === 'source' ? t('market.cat_sources', 'Источники')
                   : c.id === 'warehouse' ? t('market.cat_warehouses', 'Склады')
                   : c.id}
               </button>

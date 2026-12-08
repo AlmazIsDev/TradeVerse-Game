@@ -333,7 +333,8 @@ export const ADMIN_SOURCES_CATALOG = [
     color: '#64748b',
     emoji: '⛏️',
     specs: {
-      resource: 'metal',        // что добывает
+      resource: 'metal',        // основной ресурс
+      resources: { metal: 0.6, copper: 0.3, bronze: 0.1 }, // доли выпуска по жилам
       outputPerHour: 600,       // базовая добыча в час (штатный состав)
       capacity: 50000,          // ёмкость хранилища 1-го уровня (кг)
       employees: 8,

@@ -190,6 +190,8 @@ def _serialize_unit(asset: dict, prod: dict) -> dict:
         out["inputResource"] = meta.get("input")
         out["outputResource"] = meta.get("produces")
     else:
+        mix = meta.get("resources") or {}
+        out["resources"] = {r: f for r, f in mix.items() if _resource_ok(r) and f > 0} or None
         out["resource"] = meta.get("resource")
     is_gpu = _is_recipe_output_factory(asset, "gpu")
     out["isGpuPlant"] = is_gpu
@@ -575,13 +577,29 @@ def _apply_production(asset: dict, prod: dict, elapsed_h: float) -> float:
             produced = recipe["output"]
             storage[produced] = round(float(storage.get(produced, 0.0)) + units * out_kg, 2)
     else:
-        res = str(meta.get("resource") or "")
-        if not _resource_ok(res):
+        # Многожильный источник: meta.resources = {res_id: доля выпуска}; дедуп по
+        # round может потерять 0.5–1 кг за тик — остаток уходит в первый ресурс.
+        mix = meta.get("resources") or {}
+        if not mix:
+            res = str(meta.get("resource") or "")
+            if not _resource_ok(res):
+                return food_used
+            mix = {res: 1.0}
+        mix = {r: f for r, f in mix.items() if _resource_ok(r) and f > 0}
+        if not mix:
             return food_used
+        total = int(meta.get("outputPerHour") or 0) * eff * elapsed_h
         free = max(0.0, cap - sum(float(v) for v in storage.values()))
-        qty = min(int(meta.get("outputPerHour") or 0) * eff * elapsed_h, free)
+        qty = min(total, free)
         if qty > 0:
-            storage[res] = round(float(storage.get(res, 0.0)) + qty, 2)
+            given = 0.0
+            parts = list(mix.items())
+            for i, (res, share) in enumerate(parts):
+                take = qty * share if i < len(parts) - 1 else qty - given
+                take = round(take, 2)
+                if take > 0:
+                    storage[res] = round(float(storage.get(res, 0.0)) + take, 2)
+                    given = round(given + take, 2)
     return food_used
 
 
@@ -649,7 +667,7 @@ async def overview(
     econ = await get_econ(db)
     units = [a async for a in db.user_assets.find({"$or": [
         {"userId": user_id, "type": "source"},
-        {"userId": user_id, "type": "factory", "meta.produces": "bread"},
+        {"userId": user_id, "type": "factory", "meta.produces": {"$in": ["bread", "gpu"]}},
     ]})]
     warehouses = [a async for a in db.user_assets.find(
         {"userId": user_id, "type": "warehouse"})]
@@ -1043,23 +1061,42 @@ async def sell_resource(
     """Продать ресурс с хранилища юнита или склада. Цена = base_price × economy_mult."""
     user_id = str(current_user["_id"])
     unit = await _load_unit(db, user_id, unit_id)
-    if _is_warehouse(unit):
-        have_store = dict(unit.get("storage") or {})
-        key, cat = "storage", CAT_WAREHOUSE
+    # У поля урожай лежит в user_fields.storage (farm.py), не в prod.storage.
+    if unit.get("category") == "field":
+        fdoc = await db.user_fields.find_one({"assetId": unit_id})
+        field_store = (fdoc or {}).get("storage") or {}
+        have = float(field_store.get(payload.resource, 0.0))
+        took = min(have, float(payload.qty))
+        if took <= 0:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Нет этого ресурса на складе")
+        r = await db.user_fields.update_one(
+            {"_id": fdoc["_id"], f"storage.{payload.resource}": {"$gte": took}},
+            {"$inc": {f"storage.{payload.resource}": -took}})
+        if r.modified_count != 1:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Склад изменился — обновите данные и повторите")
+        key, cat = None, CAT_SOURCE
     else:
-        p = _prod_state(unit)
-        have_store = dict(p.get("storage") or {})
-        key, cat = "prod.storage", (CAT_FACTORY if _is_bakery(unit) else CAT_SOURCE)
-    have = float(have_store.get(payload.resource, 0.0))
-    took = await _atomic_take(db, unit["_id"], key, payload.resource, have, float(payload.qty))
-    if took <= 0:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Нет этого ресурса на складе")
+        if _is_warehouse(unit):
+            have_store = dict(unit.get("storage") or {})
+            key, cat = "storage", CAT_WAREHOUSE
+        else:
+            p = _prod_state(unit)
+            have_store = dict(p.get("storage") or {})
+            key, cat = "prod.storage", (CAT_FACTORY if _is_bakery(unit) else CAT_SOURCE)
+        have = float(have_store.get(payload.resource, 0.0))
+        took = await _atomic_take(db, unit["_id"], key, payload.resource, have, float(payload.qty))
+        if took <= 0:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Нет этого ресурса на складе")
     econ = await get_econ(db)
     unit_price = _resource_price(payload.resource, econ)
     total = round(unit_price * took, 2)
     new_balance = await adjust_balance(db, user_id, total)
     if new_balance is None:
-        await _atomic_give(db, unit["_id"], key, payload.resource, took)
+        if key is not None:
+            await _atomic_give(db, unit["_id"], key, payload.resource, took)
+        else:
+            await db.user_fields.update_one(
+                {"_id": fdoc["_id"]}, {"$inc": {f"storage.{payload.resource}": took}})
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ошибка изменения баланса")
     await record_transaction(
         db, user_id, INCOME, total, cat,
@@ -1575,12 +1612,13 @@ if __name__ == "__main__":
 async def migrate_owned_infra(db) -> None:
     import assets as assets_module
     from database import find_config_by_key, upsert_config
-    key = "production_rework_v1"
+    key = "production_rework_v2"
     if await find_config_by_key(db, key):
         return
     n = 0
     q = {"slug": {"$in": [f"admin-wh-{i}" for i in range(1, 17)] + [
-        "admin-src-mine-1", "admin-src-field-1", "admin-src-sawmill-1"]}}
+        "admin-src-mine-1", "admin-src-field-1", "admin-src-sawmill-1",
+        "admin-fac-gpu-1", "admin-fac-bakery-1"]}}
     async for a in db.user_assets.find(q, {"slug": 1}):
         cat = assets_module._find_catalog(a["slug"])
         if not cat:

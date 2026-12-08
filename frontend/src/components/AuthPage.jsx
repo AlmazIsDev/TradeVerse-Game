@@ -9,6 +9,9 @@ function parseWorldSuffix(username) {
   return m ? { base: m[1], world: parseInt(m[2], 10) } : null
 }
 
+// Должно совпадать с USERNAME_RE в backend/schemas.py — сервер всё равно отклонит.
+const USERNAME_RE = /^[A-Za-z0-9_-]{3,32}$/
+
 function AuthPage({ onLogin }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState('login')
@@ -55,6 +58,12 @@ function AuthPage({ onLogin }) {
     }
 
     if (tab === 'register') {
+      // Проверяем без суффикса мира: "Вася&1" валидируется по базе "Вася".
+      const baseName = parseWorldSuffix(formData.username)?.base ?? formData.username
+      if (!USERNAME_RE.test(baseName)) {
+        setError(t('auth.usernameInvalid'))
+        return
+      }
       if (!formData.confirmPassword) {
         setError(t('auth.confirmYourPassword'))
         return
@@ -231,6 +240,9 @@ function AuthPage({ onLogin }) {
                 value={formData.username}
                 onChange={handleChange}
               />
+              {tab === 'register' && (
+                <span className="auth-field-hint">{t('auth.usernameHint')}</span>
+              )}
             </div>
 
             <div className="form-group">

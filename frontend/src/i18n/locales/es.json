@@ -2122,7 +2122,9 @@
     "worldAccessRequested": "Solicitud enviada: espera la aprobación del admin",
     "worldPrivateTitle": "El mundo #{{n}} es privado",
     "worldPrivateHint": "Para entrar en este mundo, envía una solicitud: el admin la aprueba manualmente.",
-    "worldRequestAccess": "Solicitar acceso"
+    "worldRequestAccess": "Solicitar acceso",
+    "usernameHint": "Solo letras latinas, dígitos, _ y - (3–32 caracteres). Ejemplo: Trader2026",
+    "usernameInvalid": "El nombre debe contener solo letras latinas, dígitos, _ y - (3–32 caracteres)"
   },
   "admin": {
     "title": "Panel de administraciГіn",
@@ -2785,6 +2787,70 @@
     "terms": "Condiciones de servicio",
     "copyright": "В© TradeVerseв„ў y colaboradores",
     "privacy": "PolГ­tica de privacidad"
+  },
+  "privacy": {
+    "updated": "Última actualización: 8 de diciembre de 2026",
+    "sections": [
+      {
+        "title": "Disposiciones generales",
+        "paragraphs": [
+          "Esta política describe qué datos recopila y almacena el juego de navegador TradeVerse («nosotros», «el proyecto») y cómo se utilizan. Al registrarte en el juego, aceptas esta política."
+        ]
+      },
+      {
+        "title": "Qué datos almacenamos",
+        "paragraphs": [
+          "El registro solo pide un apodo y una contraseña. No solicitamos ni almacenamos correo electrónico, teléfono ni otros datos de contacto."
+        ],
+        "items": [
+          "Apodo y hash de la contraseña. La contraseña se guarda solo como hash irreversible, nunca en texto plano, ni siquiera por la administración.",
+          "Avatar y banner del perfil, si los subes.",
+          "Fecha de registro y ajustes de la interfaz (idioma, tema).",
+          "Datos del juego: saldo, operaciones, activos, empresas, granjas de minería, historial de movimientos.",
+          "Solicitudes de soporte: texto de los tickets y correspondencia relacionada."
+        ]
+      },
+      {
+        "title": "Niños y adolescentes",
+        "paragraphs": [
+          "TradeVerse no pide datos que permitan identificar a una persona: ni nombre real, ni edad, ni contactos. Se puede jugar bajo un apodo de juego. Si tienes menos de 14 años, recomendamos jugar con el consentimiento de tus padres o tutores."
+        ]
+      },
+      {
+        "title": "Inicio de sesión y cookies",
+        "paragraphs": [
+          "Tras iniciar sesión, el token de sesión se guarda en el localStorage de tu navegador: eso evita escribir la contraseña en cada visita. No usamos analítica de terceros ni rastreadores publicitarios, y no hay cookies publicitarias."
+        ]
+      },
+      {
+        "title": "Quién puede ver tus datos",
+        "paragraphs": [
+          "Tu apodo, avatar, capital y logros son visibles para otros jugadores en la clasificación y los perfiles: es parte del juego. La contraseña, el token de sesión y los datos internos solo los ve el servidor."
+        ],
+        "items": [
+          "La administración puede consultar los datos del juego al atender tickets e incidentes.",
+          "No vendemos ni compartimos los datos de los jugadores con terceros."
+        ]
+      },
+      {
+        "title": "Servicios externos",
+        "paragraphs": [
+          "Para las cotizaciones del juego, el servidor solicita datos públicos de mercado a proveedores externos (CoinGecko, Finnhub). Estas peticiones las hace el backend en su propio nombre; tus datos personales no se envían a ellos."
+        ]
+      },
+      {
+        "title": "Eliminación de datos",
+        "paragraphs": [
+          "Puedes solicitar la eliminación de tu cuenta y sus datos desde la pestaña «Soporte» del juego o a través del repositorio del proyecto. La eliminación es irreversible: el saldo, los activos y el historial se borran junto con la cuenta."
+        ]
+      },
+      {
+        "title": "Cambios de la política",
+        "paragraphs": [
+          "Podemos actualizar esta política. La versión actual siempre está disponible en la pestaña «Política de privacidad» del juego; los cambios importantes se anuncian en las notificaciones del juego."
+        ]
+      }
+    ]
   },
   "upgrade": {
     "title": "Mejoras",

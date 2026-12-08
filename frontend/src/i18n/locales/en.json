@@ -2172,7 +2172,9 @@
     "worldAccessRequested": "Request sent — wait for admin approval",
     "worldPrivateTitle": "World #{{n}} is private",
     "worldPrivateHint": "To enter this world, send a request — the admin approves it manually.",
-    "worldRequestAccess": "Request access"
+    "worldRequestAccess": "Request access",
+    "usernameHint": "Latin letters, digits, _ and - only (3–32 characters). Example: Trader2026",
+    "usernameInvalid": "Username must contain only Latin letters, digits, _ and - (3–32 characters)"
   },
   "admin": {
     "title": "Admin Panel",
@@ -2835,6 +2837,70 @@
     "terms": "Terms of Service",
     "copyright": "© TradeVerse™ and contributors",
     "privacy": "Privacy Policy"
+  },
+  "privacy": {
+    "updated": "Last updated: December 8, 2026",
+    "sections": [
+      {
+        "title": "General",
+        "paragraphs": [
+          "This policy describes what data the TradeVerse browser game (\"we\", \"the project\") collects and stores, and how it is used. By registering in the game you agree to this policy."
+        ]
+      },
+      {
+        "title": "What data we store",
+        "paragraphs": [
+          "Registration asks only for a nickname and password. We never ask for or store email, phone number or any other contact details."
+        ],
+        "items": [
+          "Nickname and password hash. The password is stored only as a one-way hash — never in plain text, not even by the administration.",
+          "Profile avatar and banner, if you upload them.",
+          "Registration date and interface settings (language, theme).",
+          "Game data: balance, trades, assets, companies, mining farms, operation history.",
+          "Support tickets — ticket text and related correspondence."
+        ]
+      },
+      {
+        "title": "Children and teens",
+        "paragraphs": [
+          "TradeVerse never asks for personally identifying data: no real name, age or contacts. You can play under a game nickname. If you are under 14, we recommend playing with parental consent."
+        ]
+      },
+      {
+        "title": "Sign-in and cookies",
+        "paragraphs": [
+          "After signing in, the session token is kept in your browser's localStorage — that is what lets you skip the password on each visit. No third-party analytics or ad trackers are used, and there are no advertising cookies."
+        ]
+      },
+      {
+        "title": "Who can see your data",
+        "paragraphs": [
+          "Your nickname, avatar, net worth and achievements are visible to other players on the leaderboard and profiles — that is part of the gameplay. Your password, session token and internal data are visible only to the server."
+        ],
+        "items": [
+          "Administrators may view game data when handling tickets and incidents.",
+          "We never sell or share player data with third parties."
+        ]
+      },
+      {
+        "title": "External services",
+        "paragraphs": [
+          "For in-game quotes the server fetches public market data from external providers (CoinGecko, Finnhub). These requests are made by the backend on its own behalf — your personal data is not sent to them."
+        ]
+      },
+      {
+        "title": "Data deletion",
+        "paragraphs": [
+          "You can request deletion of your account and its data via the in-game Support tab or through the project repository. Deletion is irreversible: balance, assets and operation history are erased along with the account."
+        ]
+      },
+      {
+        "title": "Policy changes",
+        "paragraphs": [
+          "We may update this policy. The current version is always available in the in-game Privacy tab; significant changes are announced via in-game notifications."
+        ]
+      }
+    ]
   },
   "upgrade": {
     "title": "Upgrades",

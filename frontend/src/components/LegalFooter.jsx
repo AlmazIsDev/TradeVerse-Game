@@ -11,7 +11,9 @@ function GithubMark() {
   )
 }
 
-function LegalFooter() {
+// onOpenPrivacy — открытие вкладки «Политика конфиденциальности» внутри игры;
+// без него (лендинг) ссылка ведёт на файл в репозитории.
+function LegalFooter({ onOpenPrivacy }) {
   const { t } = useTranslation()
 
   return (
@@ -30,9 +32,15 @@ function LegalFooter() {
           {t('legal.terms')}
         </a>
         <span>{t('legal.copyright')}</span>
-        <a href={`${REPO_URL}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer">
-          {t('legal.privacy')}
-        </a>
+        {onOpenPrivacy ? (
+          <button type="button" className="legal-footer-link" onClick={onOpenPrivacy}>
+            {t('legal.privacy')}
+          </button>
+        ) : (
+          <a href={`${REPO_URL}/blob/main/docs/PRIVACY.md`} target="_blank" rel="noreferrer">
+            {t('legal.privacy')}
+          </a>
+        )}
       </div>
     </footer>
   )

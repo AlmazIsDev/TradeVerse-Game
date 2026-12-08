@@ -32,6 +32,7 @@ const PlayerBusinessesTab = lazy(() => import('./PlayerBusinessesTab'))
 const SettingsPage = lazy(() => import('./SettingsPage'))
 const ClickerTab = lazy(() => import('./ClickerTab'))
 const SupportPage = lazy(() => import('./SupportPage'))
+const PrivacyTab = lazy(() => import('./PrivacyTab'))
 const AdminPanel = lazy(() => import('./AdminPanel'))
 
 function TabFallback() {
@@ -44,6 +45,7 @@ function TabFallback() {
 }
 
 const STORAGE_KEY = 'tradeverse_user'
+const TOUR_DONE_KEY = 'tradeverse.tour.done'
 
 // Типы WS-сообщений, которые рассылаются ВСЕМ игрокам (не привязаны к текущему
 // пользователю). Их не нужно превращать в fetchCurrentUser — иначе каждая
@@ -57,7 +59,16 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState('account')
   const [showAdmin, setShowAdmin] = useState(false)
-  const [tourOpen, setTourOpen] = useState(null)
+  // Обязательный тур для новичков: показываем при первом входе, пока не пройдён
+  // или не закрыт вручную (флаг в localStorage — один на браузер, не на аккаунт).
+  const [tourOpen, setTourOpen] = useState(() => {
+    try { return localStorage.getItem(TOUR_DONE_KEY) ? null : 'main' } catch { return null }
+  })
+
+  const closeTour = useCallback(() => {
+    try { localStorage.setItem(TOUR_DONE_KEY, '1') } catch { /* ignore */ }
+    setTourOpen(null)
+  }, [])
   const [balance, setBalance] = useState(user?.balance ?? 0)
   const [tokens, setTokens] = useState(user?.tokens ?? 0)
 
@@ -218,6 +229,8 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
         return <SettingsPage user={user} onUserUpdate={onUserUpdate} />
       case 'support':
         return <SupportPage />
+      case 'privacy':
+        return <PrivacyTab />
       default:
         return <AccountTab balance={balance} />
     }
@@ -239,7 +252,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
             {renderContent()}
           </Suspense>
         </div>
-        <LegalFooter />
+        <LegalFooter onOpenPrivacy={() => setActiveTab('privacy')} />
       </div>
       <NotificationCenter />
       <ToastHost />
@@ -254,7 +267,7 @@ function Dashboard({ user, onLogout, onUserUpdate }) {
       )}
       {tourOpen && (
         <Suspense fallback={null}>
-          <TourOverlay startKey={tourOpen} onTabChange={setActiveTab} onClose={() => setTourOpen(null)} />
+          <TourOverlay startKey={tourOpen} onTabChange={setActiveTab} onClose={closeTour} />
         </Suspense>
       )}
       {showAdmin && (

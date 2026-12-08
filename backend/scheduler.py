@@ -95,6 +95,13 @@ async def _tick_db(db):
         await accrue_p2p_loans(db)
     except Exception as exc:
         logger.warning("p2p loan accrual failed: %s", exc, exc_info=True)
+    # 5d-bis) Банковские депозиты: суточные проценты (см. bank_credit.py).
+    # Без этого начисление случалось только при закрытии вклада.
+    try:
+        from bank_credit import accrue_all_deposits
+        await accrue_all_deposits(db)
+    except Exception as exc:
+        logger.warning("deposit accrual failed: %s", exc, exc_info=True)
     # 5e) Аукцион бизнесов игроков: закрытие просроченных лотов (см. player_auctions.py).
     try:
         from player_auctions import process_player_auctions

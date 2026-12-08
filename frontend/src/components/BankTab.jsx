@@ -442,7 +442,10 @@ function BankTab({ balance = 0, onBalanceChange, onTabChange }) {
                 <div key={d.id} className="bank-debt-card compact">
                   <div className="bank-debt-info">
                     <b>{formatMoney(d.amount)} $</b>
-                    <span className="bank-debt-meta">{(d.rate * 100).toFixed(2)}%{t('bank.perDay', '/сут')}</span>
+                    <span className="bank-debt-meta">
+                      {(d.rate * 100).toFixed(2)}%{t('bank.perDay', '/сут')}
+                      {d.accrued > 0 && <> · +{formatMoney(d.accrued)} $</>}
+                    </span>
                   </div>
                   <button type="button" className="transfer-submit" onClick={() => runBankAction(() => closeDeposit(d.id), t('bank.depositClosed', 'Депозит закрыт'))}>{t('bank.close', 'Закрыть')}</button>
                 </div>

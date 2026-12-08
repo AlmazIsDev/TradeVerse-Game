@@ -77,6 +77,7 @@ async def credit_overview(
     overview["depositRate"] = (await get_econ(db))["deposit_rate"]
     deposits = await _active_deposits(db, user_id)
     overview["deposits"] = [{"id": str(d["_id"]), "amount": d["amount"], "rate": d["rate"],
+                             "accrued": round(d.get("accrued", 0.0), 2),
                              "openedAt": d["openedAt"].isoformat()} for d in deposits]
     return overview
 
@@ -201,6 +202,12 @@ async def close_deposit(
         balance_after=new_balance, meta={"depositId": deposit_id},
     )
     return {"balance": new_balance, "payout": payout}
+
+
+async def accrue_all_deposits(db: AsyncIOMotorDatabase) -> None:
+    """Суточное начисление по всем открытым депозитам; вызывается планировщиком."""
+    async for dep in db.bank_deposits.find({"status": "open"}):
+        await accrue_deposit(db, dep)
 
 
 async def accrue_deposit(db: AsyncIOMotorDatabase, dep: dict) -> float:

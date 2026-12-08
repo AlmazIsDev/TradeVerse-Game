@@ -2160,7 +2160,19 @@
     "featureEmpireDesc": "Build your empire, buy out rivals' stocks and become the top magnate of TradeVerse.",
     "footerText": "Two asset classes. One goal. You decide who owns the market.",
     "referrerLabel": "Friend's nickname (optional)",
-    "referrerPlaceholder": "Nickname of the friend who invited you"
+    "referrerPlaceholder": "Nickname of the friend who invited you",
+    "worldsTitle": "Extra worlds",
+    "worldEnter": "Enter world",
+    "worldRegister": "sign up",
+    "worldRegisterShort": "reg.",
+    "worldRegisterTitle": "Sign up in world",
+    "worldEnterTitle": "Enter world",
+    "worldHint": "Same login and password. Time runs faster in the world; earnings are withdrawn to your main account.",
+    "worldGo": "Enter world",
+    "worldAccessRequested": "Request sent — wait for admin approval",
+    "worldPrivateTitle": "World #{{n}} is private",
+    "worldPrivateHint": "To enter this world, send a request — the admin approves it manually.",
+    "worldRequestAccess": "Request access"
   },
   "admin": {
     "title": "Admin Panel",
@@ -3792,7 +3804,11 @@
       "title": "Optional tutorial",
       "desc": "Unlocked after the base course. Complete the topics in any order — each is just as detailed and step by step.",
       "locked": "Finish the base course first"
-    }
+    },
+    "startTour": "Start the interactive tour",
+    "industriesTitle": "Interactive industry tours",
+    "levelTitle": "How levels grow",
+    "levelText": "Your level depends on experience (XP). Every 50 units of stock or crypto trade turnover grants 1 XP, and achievements add XP on top. Going from level N to N+1 requires N × 400 XP. Levels unlock transfers (send from level 2, receive from 5) and the property limit."
   },
   "tour": {
     "ariaLabel": "Guided tour",
@@ -3822,19 +3838,19 @@
       },
       "bank": {
         "title": "Bank",
-        "text": "Banking operations: transfers, deposits, loans and donations to the state bank."
+        "text": "Banking operations: transfers, deposits, loans and donations to the state bank. You can send transfers from level 2 and receive them from level 5."
       },
       "stocks": {
         "title": "Stocks",
-        "text": "Buying and selling shares. Prices change over time, so watch the chart before you trade."
+        "text": "Buying and selling shares. The exchange fee is 0.5% on every trade. Prices change over time, so watch the chart before you trade."
       },
       "crypto": {
         "title": "Crypto",
-        "text": "Trading cryptocurrencies. Every trade grants experience (XP) and advances your level."
+        "text": "Trading cryptocurrencies. The network fee is 1% per trade. Every $50 of turnover grants 1 XP, and going from level N to N+1 requires N × 400 XP."
       },
       "realestate": {
         "title": "Real estate and market",
-        "text": "Buying and selling properties. The number of properties you can hold grows with your level."
+        "text": "Buying and selling properties. The limit grows with your level: 2 base properties plus one per level."
       },
       "mining": {
         "title": "Mining",
@@ -3864,7 +3880,7 @@
       },
       "fee": {
         "title": "Buying and fees",
-        "text": "Enter the quantity and confirm the purchase. A fee is charged on every trade, so factor it into your calculations."
+        "text": "Enter the quantity and confirm the purchase. The exchange fee is 0.5% on every trade, both when buying and selling — factor it into your calculations."
       },
       "portfolio": {
         "title": "Portfolio",
@@ -3874,11 +3890,11 @@
     "crypto": {
       "tab": {
         "title": "Cryptocurrency",
-        "text": "Crypto trading happens on the Crypto tab. Prices here are more volatile than stocks."
+        "text": "Crypto trading happens on the Crypto tab. Prices here are more volatile than stocks, and the network fee is 1% per trade."
       },
       "xp": {
         "title": "Trades and experience",
-        "text": "Every crypto trade grants XP and counts toward crypto achievements."
+        "text": "Every $50 of crypto turnover grants 1 XP. Trades also count toward crypto achievements."
       },
       "achievements": {
         "title": "Crypto achievements",
@@ -3896,7 +3912,7 @@
       },
       "limit": {
         "title": "Property limit",
-        "text": "The number of properties is capped by level: a base limit plus one property per level. Level up to expand your portfolio."
+        "text": "The number of properties is capped by level: 2 base plus one per level, up to 40. Level up to expand your portfolio."
       }
     },
     "businessTour": {
@@ -4038,11 +4054,58 @@
         "title": "Step 23. Starting",
         "text": "Press ▶ Start mining. The status switches to Mining in progress and income starts accruing in ticks, even while you are offline. Electricity is charged from the Electricity account in the Bank: make sure it does not run dry. Press Check."
       }
-    }
+    },
+    "dragHint": "Drag the tour window"
   },
   "banned": {
     "title": "Account suspended",
     "until": "Until",
     "supportHint": "If you believe the ban is wrong, open a support ticket."
+  },
+  "world": {
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrawn: {{amount}} $ ×{{scale}} → {{payout}} $",
+    "badgeTitle": "You are in an extra world: time runs faster",
+    "modalTitle": "Withdraw from world",
+    "modalRate": "Rate: {{scale}} $ from world = 1 $ to main account",
+    "inWorld": "in world",
+    "amountPh": "Amount to withdraw",
+    "all": "All",
+    "enterAmount": "Enter an amount"
+  },
+  "worldsAdmin": {
+    "title": "Worlds",
+    "hint": "An extra world is an isolated copy of the game with accelerated time (×scale). Money is withdrawn to the main account at a 1:scale rate.",
+    "name": "Name",
+    "namePh": "Name (optional)",
+    "scale": "Time speed",
+    "scaleShort": "time",
+    "startBalance": "Starting capital",
+    "numberPh": "auto №",
+    "numberTitle": "Number (empty = auto)",
+    "create": "Create",
+    "status": "Status",
+    "frozen": "Frozen",
+    "active": "Active",
+    "created": "World created",
+    "saved": "Saved",
+    "deleted": "World deleted",
+    "deleteConfirm": "Delete this world? The world database will be removed permanently.",
+    "empty": "No worlds yet",
+    "nameHelp": "How the world will be named for players",
+    "scaleHelp": "×10 = one in-game day per 2.4 hours. Withdrawal rate: N from world → N/scale in main (the faster the world, the lower the rate)",
+    "startBalanceHelp": "What a player receives on first entering the world",
+    "numberHelp": "Leave empty and the next free number is assigned",
+    "number": "Number",
+    "emptyHint": "Create the first world — it will appear on the players' login screen",
+    "freeze": "Freeze",
+    "unfreeze": "Resume",
+    "private": "Private",
+    "privateHelp": "Entry only via a request that you approve manually",
+    "access": "Access",
+    "requests": "Requests",
+    "noRequests": "No requests",
+    "approved": "Access granted: {{n}}",
+    "denied": "Request denied: {{n}}"
   }
 }

@@ -14,6 +14,7 @@ import random
 from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
+from pymongo import UpdateOne
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel, field_validator
@@ -1333,11 +1334,66 @@ async def get_my_assets(
     query = {"userId": user_id, "companyId": None}
     if type in ASSET_TYPES:
         query["type"] = type
-    docs = [a async for a in db.user_assets.find(query)]
-    assets = []
+    # Активов у кита может быть 2000+: без проекции тащим из Mongo все поля
+    # всех документов, включая тяжёлые meta студий/производства.
+    projection = {
+        "_id": 1, "userId": 1, "slug": 1, "type": 1, "name": 1, "category": 1,
+        "rarity": 1, "rooms": 1, "basement": 1, "employees": 1, "level": 1,
+        "price": 1, "price_mult": 1, "income_per_hour": 1, "upkeep_per_hour": 1,
+        "mining": 1, "companyId": 1, "rental": 1, "last_collected": 1,
+        "purchased_at": 1, "tuning": 1, "custom_name": 1, "hitchedTo": 1,
+        "meta": 1, "studioXp": 1, "itstudioMaterials": 1,
+        "materials": 1, "hitched": 1,
+    }
+    docs = [a async for a in db.user_assets.find(query, projection)]
+    # Ленивая аренда: сначала все,stateless-переходы батчем, выплаты после.
+    # _process_rental на каждый актив делал update_one + get_econ/event_shifts/
+    # player_city_effect на каждую созревшую выплату — N+1 на миллисекундах
+    # превращался в секунды.
+    rental_reads: list[dict] = []
+    rental_writes: list[UpdateOne] = []
     for a in docs:
-        a = await _process_rental(db, a)   # ленивое заселение/выплата аренды
-        assets.append(_serialize(a))
+        r = a.get("rental")
+        if not r:
+            continue
+        now = _now()
+        if r.get("status") == "listed":
+            tenant_at = to_aware(r.get("tenant_at"))
+            if tenant_at and now >= tenant_at:
+                r["status"] = "rented"
+                r["ends_at"] = tenant_at + timedelta(hours=r.get("minHours", 1))
+                rental_writes.append(UpdateOne({"_id": a["_id"]}, {"$set": {"rental": r}}))
+        elif r.get("status") == "rented":
+            ends_at = to_aware(r.get("ends_at"))
+            if ends_at and now >= ends_at:
+                rental_reads.append(a)
+    # econ/события/бонус города — один раз на все выплаты, не на каждую.
+    payouts: list[tuple[dict, float]] = []
+    if rental_reads:
+        try:
+            econ = await get_econ(db)
+            from market_events import event_shifts
+            rental_mult = round(econ.get("rent_mult", 1.0) * econ.get("economy_mult", 1.0)
+                                * (await event_shifts(db)).get("rental", 1.0), 4)
+            try:
+                from cityroof import player_city_effect
+                rent_bonus = await player_city_effect(db, user_id, "rental_income")
+            except Exception:
+                rent_bonus = 0.0
+            for a in rental_reads:
+                payout = round(float(a["rental"].get("price", 0)) * rental_mult, 2)
+                if rent_bonus:
+                    payout = round(payout * (1 + rent_bonus), 2)
+                payouts.append((a, payout))
+                a["rental"] = None
+                rental_writes.append(UpdateOne({"_id": a["_id"]}, {"$set": {"rental": None}}))
+        except Exception:
+            pass
+    if rental_writes:
+        await db.user_assets.bulk_write(rental_writes, ordered=False)
+        for a, payout in payouts:
+            await _settle_rental_payout(db, a, payout)
+    assets = [_serialize(a) for a in docs]
     assets.sort(key=lambda a: a["value"], reverse=True)
     total_value = round(sum(a["value"] for a in assets), 2)
     total_profit = round(sum(a["profitPerHour"] for a in assets), 2)
@@ -1349,6 +1405,51 @@ async def get_my_assets(
         "accrued": total_accrued,
         "count": len(assets),
     }
+
+
+async def _settle_rental_payout(db, asset: dict, payout: float) -> None:
+    """Выплата завершённой аренды из get_my_assets: деньги + транзакция + уведомление.
+
+    Компани-актив платит в бюджет; личный — на баланс владельца (как в _process_rental).
+    """
+    uid = asset["userId"]
+    name = asset.get("name")
+    aid = str(asset["_id"])
+    try:
+        from ws import push_to_user
+        await push_to_user(uid, {"type": "asset_update", "assetId": aid})
+    except Exception:
+        pass
+    if payout > 0:
+        company_id = asset.get("companyId")
+        if company_id and ObjectId.is_valid(company_id):
+            await db.companies.update_one({"_id": ObjectId(company_id)}, {"$inc": {"budget": payout}})
+            company = await db.companies.find_one({"_id": ObjectId(company_id)})
+            from ledger import CAT_COMPANY
+            await record_transaction(
+                db, uid, INCOME, payout, CAT_COMPANY,
+                f"Аренда (компания): {name}",
+                meta={"assetId": aid, "companyId": company_id, "toBudget": True},
+            )
+            if company:
+                await push_notification(
+                    db, company.get("ownerId", uid), "rental",
+                    "Аренда компании завершена",
+                    f"В бюджет «{company.get('name')}» начислено ${payout:.2f} за «{name}».",
+                    data={"assetId": aid, "payout": payout, "companyId": company_id},
+                )
+        else:
+            new_balance = await adjust_balance(db, uid, payout)
+            await record_transaction(
+                db, uid, INCOME, payout, CAT_REALESTATE,
+                f"Аренда: {name}", balance_after=new_balance,
+                meta={"assetId": aid},
+            )
+            await push_notification(
+                db, uid, "rental",
+                "Аренда завершена", f"Начислено ${payout:.2f} за «{name}».",
+                data={"assetId": aid, "payout": payout},
+            )
 
 
 async def _load_owned(db, user_id, asset_id):

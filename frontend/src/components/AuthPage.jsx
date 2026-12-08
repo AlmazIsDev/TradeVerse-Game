@@ -1,10 +1,19 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { request } from '../services/api'
+import { request, enterWorld, registerIntoWorld, requestWorldAccess } from '../services/api'
+
+// Разбор ника с мировым суффиксом: "Вася&1" → { base: "Вася", world: 1 }.
+// Суффикс — способ входа в доп-мир; в основных аккаунтах "&" в нике не ждём.
+function parseWorldSuffix(username) {
+  const m = String(username || '').trim().match(/^(.*)&(\d+)$/)
+  return m ? { base: m[1], world: parseInt(m[2], 10) } : null
+}
 
 function AuthPage({ onLogin }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState('login')
+  const [pendingWorld, setPendingWorld] = useState(null) // { base, world } — экран приватного мира
+  const [worldMsg, setWorldMsg] = useState('')
   const [formData, setFormData] = useState({
     username: '',
     password: '',
@@ -13,6 +22,22 @@ function AuthPage({ onLogin }) {
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const requestAccess = async () => {
+    const suffix = parseWorldSuffix(formData.username)
+    if (!suffix || !formData.password) {
+      setError(t('auth.fillAllFields'))
+      return
+    }
+    setLoading(true)
+    try {
+      await requestWorldAccess(suffix.world, { username: suffix.base, password: formData.password })
+      setWorldMsg(t('auth.worldAccessRequested', 'Заявка отправлена — жди одобрения админа'))
+    } catch (err) {
+      setWorldMsg(err.message || t('auth.loginError'))
+    }
+    setLoading(false)
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -47,17 +72,50 @@ function AuthPage({ onLogin }) {
 
     setLoading(true)
 
-    const endpoint = tab === 'login' ? '/api/login' : '/api/register'
-    const body = tab === 'login'
-      ? { username: formData.username, password: formData.password }
-      : {
-          username: formData.username,
-          password: formData.password,
-          confirm_password: formData.confirmPassword,
-          referrer_username: formData.referrerUsername.trim() || null,
-        }
-
     try {
+      const suffix = parseWorldSuffix(formData.username)
+      if (suffix) {
+        // Вход в мир: "Ник&НомерМира", пароль тот же, что у основного аккаунта.
+        let wdata
+        try {
+          wdata = await (tab === 'login' ? enterWorld : registerIntoWorld)(suffix.world, {
+            username: suffix.base, password: formData.password,
+          })
+        } catch (werr) {
+          // Приватный мир: экран «запросить доступ».
+          if (werr?.status === 403) {
+            setPendingWorld(suffix)
+            setWorldMsg(werr.message || '')
+            return
+          }
+          throw werr
+        }
+        onLogin({
+          id: wdata.id,
+          username: wdata.username,
+          role: wdata.role || 'user',
+          card_number: wdata.card_number || null,
+          card_visible: wdata.card_visible !== undefined ? wdata.card_visible : true,
+          token: wdata.token,
+          refresh_token: wdata.refresh_token || null,
+          world: wdata.world,
+          world_name: wdata.world_name,
+          world_scale: wdata.scale,
+          balance: wdata.balance,
+        })
+        return
+      }
+
+      const endpoint = tab === 'login' ? '/api/login' : '/api/register'
+      const body = tab === 'login'
+        ? { username: formData.username, password: formData.password }
+        : {
+            username: formData.username,
+            password: formData.password,
+            confirm_password: formData.confirmPassword,
+            referrer_username: formData.referrerUsername.trim() || null,
+          }
+
       const data = await request(endpoint, {
         method: 'POST',
         body: JSON.stringify(body),
@@ -146,6 +204,22 @@ function AuthPage({ onLogin }) {
 
           {error && <div className="error-message">{error}</div>}
 
+          {pendingWorld && (
+            <div className="world-private-screen">
+              <div className="world-private-icon">🔒</div>
+              <h2>{t('auth.worldPrivateTitle', 'Мир #{{n}} приватный', { n: pendingWorld.world })}</h2>
+              {worldMsg && <p className="world-private-msg">{worldMsg}</p>}
+              <p className="world-private-hint">{t('auth.worldPrivateHint', 'Чтобы попасть в этот мир, отправь заявку — админ одобрит её вручную.')}</p>
+              <button type="button" className="submit-btn" onClick={requestAccess} disabled={loading}>
+                {loading ? t('common.loading') : t('auth.worldRequestAccess', 'Запросить доступ')}
+              </button>
+              <button type="button" className="world-back-btn" onClick={() => { setPendingWorld(null); setWorldMsg('') }}>
+                {t('common.back', 'Назад')}
+              </button>
+            </div>
+          )}
+
+          {!pendingWorld && (
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-group">
               <label htmlFor="username">{t('auth.username')}</label>
@@ -207,6 +281,7 @@ function AuthPage({ onLogin }) {
                   : t('auth.registerButton')}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>

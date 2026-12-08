@@ -91,14 +91,20 @@ def _hash_refresh_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
+WORLD_REFRESH_PREFIX = "w"
+
 async def create_refresh_token(
-    db: AsyncIOMotorDatabase, user_id: ObjectId, _max_attempts: int = 5
+    db: AsyncIOMotorDatabase, user_id: ObjectId, _max_attempts: int = 5,
+    world_number: int | None = None,
 ) -> str:
     """Возвращает сырой токен (в БД — только хеш). token_hash уникален: при
-    коллизии повторяем с новым токеном, а не падаем с 500."""
+    коллизии повторяем с новым токеном, а не падаем с 500.
+    Мировые токены (world_number) получают префикс "w<N>_" и живут в базе мира —
+    по префиксу /api/auth/refresh и /logout понимают, где их искать."""
     now = datetime.now(timezone.utc)
+    prefix = f"{WORLD_REFRESH_PREFIX}{world_number}_" if world_number else ""
     for _ in range(_max_attempts):
-        raw_token = secrets.token_urlsafe(48)
+        raw_token = prefix + secrets.token_urlsafe(48)
         try:
             await db.refresh_tokens.insert_one({
                 "token_hash": _hash_refresh_token(raw_token),
@@ -110,6 +116,16 @@ async def create_refresh_token(
         except DuplicateKeyError:
             continue
     raise RuntimeError("Не удалось сгенерировать уникальный refresh-токен")
+
+
+def refresh_token_world(raw_token: str) -> int | None:
+    """Номер мира из префикса токена ("w3_..." → 3), None — не мировой."""
+    if raw_token.startswith(WORLD_REFRESH_PREFIX):
+        rest = raw_token[len(WORLD_REFRESH_PREFIX):]
+        head = rest.split("_", 1)[0]
+        if head.isdigit():
+            return int(head)
+    return None
 
 
 async def use_refresh_token(

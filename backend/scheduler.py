@@ -28,6 +28,21 @@ _task: Optional[asyncio.Task] = None
 
 async def _tick():
     db = get_db()
+    await _tick_db(db)
+    # Доп-миры: тот же набор работ по каждой базе мира, но с активированным
+    # миром — now_utc() внутри задач отдаёт ускоренное игровое время.
+    import worlds as worlds_module
+    import time as _time
+    async for wdoc in db.worlds.find({}):
+        worlds_module._cache[wdoc["number"]] = (wdoc, _time.monotonic())
+        with worlds_module.world_scope(wdoc):
+            try:
+                await _tick_db(worlds_module.world_db(wdoc["number"]))
+            except Exception as exc:
+                logger.warning("world %s tick failed: %s", wdoc["number"], exc)
+
+
+async def _tick_db(db):
     # 1) Обслуживание рынков: реальные цены, симуляция-fallback, история, снимки.
     #    Вся тяжёлая работа живёт здесь — читающие эндпоинты только берут кэш из БД.
     try:

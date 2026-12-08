@@ -19,13 +19,14 @@ import CityRoofAdmin from './CityRoofAdmin'
 import { formatCompact } from './TransactionsPanel'
 import { useApiOnMount } from '../hooks/useApi'
 import EconomyAdmin from './EconomyAdmin'
+import WorldsAdmin from './WorldsAdmin'
 import UserPropertyModal from './UserPropertyModal'
 import PriceHistoryEditor from './PriceHistoryEditor'
 import {
   Plus, Trash2, Edit3, Save, X, Settings, Users, ArrowLeftRight, Ticket,
   Package, ChevronDown, ChevronUp, ShieldAlert, Sliders, Activity, Search, DollarSign, RefreshCw, Briefcase, EyeOff,
   Database, Coins, ChevronLeft, ChevronRight, Bot, KeyRound, LogOut, LogIn, Gavel, Megaphone, LifeBuoy, Bug,
-  Building2,
+  Building2, Globe2,
 } from 'lucide-react'
 import Tooltip from './Tooltip'
 import PriceEditorTab from './PriceEditorTab'
@@ -1073,6 +1074,7 @@ function AdminPanelContent({ user, onClose }) {
     { id: 'transactions', perm: 'transactions_view', label: t('admin.transactions'), icon: ArrowLeftRight },
     { id: 'broadcast', perm: 'broadcast', label: t('admin.broadcast.title'), icon: Megaphone },
     { id: 'economy', perm: 'economy_view', label: t('econ.tab'), icon: Activity },
+    { id: 'worlds', perm: 'config', label: t('worldsAdmin.title', 'Миры'), icon: Globe2 },
     { id: 'promos', perm: 'promo_codes', label: t('admin.promos.title', 'Промокоды'), icon: Ticket },
     { id: 'cityroof', perm: 'users_view', label: t('admin.cityroof.title'), icon: Building2 },
     { id: 'config', perm: 'config', label: t('admin.config'), icon: Settings },
@@ -1083,7 +1085,13 @@ function AdminPanelContent({ user, onClose }) {
   return (
     <div className="admin-panel admin-panel-modern">
       <div className="admin-header">
-        <h2><ShieldAlert size={20} /> {t('admin.title')}</h2>
+        <h2><ShieldAlert size={20} /> {t('admin.title')}
+          {(user?.world || (() => { try { return JSON.parse(localStorage.getItem('tradeverse_user') || '{}').world } catch { return null } })()) && (
+            <span className="admin-world-tag" title={t('worldsAdmin.inWorldHint', 'Правки настроек применяются к этому миру, не к основному')}>
+              🌍 #{user?.world || JSON.parse(localStorage.getItem('tradeverse_user') || '{}').world}
+            </span>
+          )}
+        </h2>
         <button className="admin-close-btn" title={t('common.close')} aria-label={t('common.close')} onClick={onClose}>
           <X size={20} />
         </button>
@@ -1111,6 +1119,8 @@ function AdminPanelContent({ user, onClose }) {
         {loading && activeSection !== 'economy' && <div className="loading-state"><div className="spinner" /><p>{t('common.loading')}</p></div>}
 
         {activeSection === 'economy' && <EconomyAdmin canEditConfig={can('economy_config')} />}
+
+        {!loading && activeSection === 'worlds' && <WorldsAdmin toast={toast} />}
 
         {!loading && activeSection === 'stocks' && (
           <div>
@@ -2047,8 +2057,7 @@ function AdminPanelContent({ user, onClose }) {
                     {f.fixed && <span className="user-role admin" title={t('adminPerms.fixedHint')}>{t('admin.fixedLevel', 'fixed L4')}</span>}
                   </div>
                   <select
-                    className="admin-input"
-                    style={{ width: 220 }}
+                    className="admin-input admin-perms-select"
                     value={f.level}
                     disabled={f.fixed}
                     onChange={e => setPerms({

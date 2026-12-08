@@ -37,6 +37,7 @@ from auth import (
     create_refresh_token,
     use_refresh_token,
     delete_refresh_token,
+    refresh_token_world,
     username_taken,
     username_pattern,
 )
@@ -120,7 +121,6 @@ from schemas import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db = get_db()
-    await db.users.create_index("username", unique=True)
     await db.stocks.create_index("symbol", unique=True)
     await db.app_config.create_index("key", unique=True)
     await db.admin_action_logs.create_index([("createdAt", -1)])
@@ -138,6 +138,8 @@ async def lifespan(app: FastAPI):
     await db.transactions.create_index([("timestamp", 1), ("userId", 1), ("direction", 1), ("amount", 1)])
     await db.analytics.create_index("userId")
     await db.leaderboard.create_index("profit")
+    await db.world_access.create_index([("world", 1), ("username", 1)], unique=True)
+    await db.world_access.create_index([("world", 1), ("status", 1)])
     await ensure_promo_indexes(db)
     await db.crypto_assets.create_index("symbol", unique=True)
     await db.crypto_holdings.create_index([("userId", 1), ("symbol", 1)], unique=True)
@@ -149,6 +151,10 @@ async def lifespan(app: FastAPI):
     await db.crypto_events.create_index("symbol")
     await db.crypto_events.create_index("timestamp")
     await db.user_assets.create_index("userId")
+    # /mine фильтрует по {userId, companyId: None} и {userId, type} — single-key
+    # индекс заставляет Mongo сканировать все активы игрока (2000+ у кита).
+    await db.user_assets.create_index([("userId", 1), ("companyId", 1)])
+    await db.user_assets.create_index([("userId", 1), ("type", 1)])
     await db.asset_market.create_index("slug", unique=True)
     await db.companies.create_index("ownerId", unique=True)
     await db.company_members.create_index([("companyId", 1), ("userId", 1)])
@@ -244,6 +250,53 @@ async def access_log_with_timing(request: Request, call_next):
 # Увирикний access-лог дублирует middleware выше, но без таймингов.
 logging.getLogger("uvicorn.access").disabled = True
 
+
+# ── Доп-миры: контекст запроса ───────────────────────────────────────────────
+
+
+@app.middleware("http")
+async def worlds_context(request: Request, call_next):
+    """Активирует мир по claim "world" из JWT: подменяет зависимость get_db на
+    БД мира и включает ускоренное время. Без токена (или без claim) — основной
+    мир, поведение не меняется."""
+    from auth import decode_access_token
+    from fastapi.security import HTTPAuthorizationCredentials
+    import worlds as worlds_module
+
+    world_number: int | None = None
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        try:
+            payload = decode_access_token(auth_header[7:].strip())
+            raw = payload.get("world")
+            if raw is not None:
+                world_number = int(raw)
+        except Exception:
+            world_number = None  # битый/чужой токен — обычные эндпоинты сами вернут 401
+
+    token = None
+    try:
+        if world_number is not None:
+            token, wdb = await worlds_module.enter_request_world(get_db(), world_number)
+            request.state.world_db = wdb
+        return await call_next(request)
+    finally:
+        if token is not None:
+            worlds_module.reset_active_world(token)
+
+
+# Подмена зависимости get_db: все роутеры через Depends(get_db) получают БД
+# активного мира (request.state.world_db ставит worlds_context) или основную.
+# Motor-объекты запрещают bool() — сравнение с None, не `or`.
+async def _world_aware_db(request: Request) -> AsyncIOMotorDatabase:
+    wdb = getattr(request.state, "world_db", None)
+    if wdb is None:
+        return get_db()
+    return wdb
+
+
+app.dependency_overrides[get_db] = _world_aware_db
+
 # Роутеры модулей
 app.include_router(economy_router)
 app.include_router(bank_credit_router)
@@ -281,6 +334,10 @@ app.include_router(support_router)
 app.include_router(support_admin_router)
 app.include_router(support_bug_router)
 app.include_router(clicker_router)
+
+from worlds import router as worlds_router, admin_router as worlds_admin_router
+app.include_router(worlds_router)
+app.include_router(worlds_admin_router)
 from clicker import admin_router as clicker_admin_router
 app.include_router(clicker_admin_router)
 
@@ -472,12 +529,35 @@ async def refresh_tokens(
     запросах с одним и тем же refresh-токеном (например, две открытые вкладки)
     ротацию совершит только один из них, а не оба.
     """
+    # Мировой refresh-токен ("w<N>_...") ищется в базе мира: пользователь и
+    # новая сессия живут там, access-токен должен сохранить claim world.
+    world_number = refresh_token_world(body.refresh_token)
+    if world_number is not None:
+        import worlds as worlds_module
+        wdoc = await worlds_module.world_doc(get_db(), world_number)
+        if wdoc is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Мир не найден")
+        db = worlds_module.world_db(world_number)
+
     doc = await use_refresh_token(db, body.refresh_token)
     if not doc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Недействительный или истёкший refresh-токен",
         )
+
+    if world_number is not None:
+        user = await db.users.find_one({"_id": doc["user_id"]})
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Пользователь не найден")
+        token = create_access_token({
+            "sub": str(user["_id"]),
+            "username": user["username"],
+            "role": user.get("role", "user"),
+            "world": world_number,
+        })
+        new_refresh = await create_refresh_token(db, user["_id"], world_number=world_number)
+        return {"token": token, "refresh_token": new_refresh}
 
     user = await db.users.find_one({"_id": doc["user_id"]})
     if not user:
@@ -501,6 +581,10 @@ async def logout(
 
     Не требует валидного access-токена: пользователь может выходить с истёкшим.
     """
+    world_number = refresh_token_world(body.refresh_token)
+    if world_number is not None:
+        import worlds as worlds_module
+        db = worlds_module.world_db(world_number)
     await delete_refresh_token(db, body.refresh_token)
     return {"message": "Выход выполнен"}
 
@@ -663,8 +747,17 @@ _LEADERBOARD_SORT_FIELD = {
 # Кэш рассчитанного лидерборда (общий для всех сортировок — сортировка/срез
 # делаются на готовом списке). Тяжёлый обсчёт по всем игрокам не выполняется
 # на каждый запрос, что ускоряет загрузку любого лидерборда.
-_LB_CACHE: dict = {"ts": None, "entries": None}
+# Раздельный на БД ("main" / "world:<N>"): иначе мир замещает основной
+# лидерборд и наоборот — «сбивается таблица лидеров».
+_LB_CACHE: dict[str, dict] = {}
 _LB_CACHE_TTL_S = 75   # чуть больше интервала планировщика (60с): прогрев снизу держит кэш живым
+
+
+def _lb_cache_slot() -> dict:
+    import worlds as worlds_module
+    world = worlds_module.current_world()
+    key = f"world:{world['number']}" if world is not None else "main"
+    return _LB_CACHE.setdefault(key, {"ts": None, "entries": None})
 
 
 async def _compute_leaderboard_entries(db: AsyncIOMotorDatabase, user_query: Optional[dict] = None) -> list[dict]:
@@ -779,21 +872,23 @@ async def _compute_leaderboard_entries(db: AsyncIOMotorDatabase, user_query: Opt
 async def _leaderboard_entries(db: AsyncIOMotorDatabase) -> list[dict]:
     """Обсчёт лидерборда через общий кэш: тяжёлый aggregate по ledger'у
     не должен считываться на каждый запрос (и на каждую страницу админки)."""
+    slot = _lb_cache_slot()
     now_ts = datetime.now(timezone.utc)
-    cached, cached_ts = _LB_CACHE["entries"], _LB_CACHE["ts"]
+    cached, cached_ts = slot["entries"], slot["ts"]
     if cached is not None and isinstance(cached_ts, datetime) and (now_ts - cached_ts).total_seconds() < _LB_CACHE_TTL_S:
         return cached
     entries = await _compute_leaderboard_entries(db)
-    _LB_CACHE["entries"] = entries
-    _LB_CACHE["ts"] = now_ts
+    slot["entries"] = entries
+    slot["ts"] = now_ts
     return entries
 
 
 async def refresh_leaderboard_cache(db: AsyncIOMotorDatabase) -> None:
     """Прогрев кэша из планировщика — тогда GET /api/leaderboard всегда тёплый."""
+    slot = _lb_cache_slot()
     entries = await _compute_leaderboard_entries(db)
-    _LB_CACHE["entries"] = entries
-    _LB_CACHE["ts"] = datetime.now(timezone.utc)
+    slot["entries"] = entries
+    slot["ts"] = datetime.now(timezone.utc)
 
 
 async def _entry_for_user(db: AsyncIOMotorDatabase, oid) -> Optional[dict]:
@@ -806,7 +901,8 @@ async def _entry_for_user(db: AsyncIOMotorDatabase, oid) -> Optional[dict]:
     # Только peek в кэш — промах не должен пересобирать весь лидерборд
     # (6–9 с): для одного игрока считаем локально (1–1.6 с).
     uid = str(oid)
-    cached, cached_ts = _LB_CACHE["entries"], _LB_CACHE["ts"]
+    slot = _lb_cache_slot()
+    cached, cached_ts = slot["entries"], slot["ts"]
     if (cached is not None and isinstance(cached_ts, datetime)
             and (datetime.now(timezone.utc) - cached_ts).total_seconds() < _LB_CACHE_TTL_S):
         for e in cached:

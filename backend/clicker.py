@@ -9,8 +9,15 @@ from auth import get_current_user
 from assets import CATALOG as ASSET_CATALOG
 from shop import CATALOG as HARDWARE_CATALOG
 from database import get_db, upsert_config
+
+
 from admin_perms import require_admin, require_allowed
 from ledger import EXPENSE, CAT_SYSTEM, adjust_balance, record_transaction
+
+
+def _now() -> datetime:
+    from timeutil import now_utc
+    return now_utc()
 
 MAX_CLICK_BATCH = 100
 # Фиксированное окно в 1 с: на стыке секунд допустим всплеск до 2× лимита.
@@ -58,7 +65,7 @@ def component_case_odds(category, catalog):
 def _case_pool(category): return build_case_pool(category, HARDWARE_CATALOG)
 def _reward_pool(reward_type): return [item for item in ASSET_CATALOG if item.get("type") == {"car": "car", "house": "realestate", "business": "business"}.get(reward_type)]
 def _asset_reward_doc(user_id, item):
-    now = datetime.now(timezone.utc)
+    now = _now()
     return {"userId": user_id, "slug": item["slug"], "type": item["type"], "name": item["name"], "category": item.get("category"), "rarity": item.get("rarity"), "rooms": item.get("rooms"), "basement": item.get("basement"), "employees": item.get("employees", 0), "price": float(item.get("price", 0)), "price_mult": 1.0, "income_per_hour": item.get("income_per_hour", 0), "upkeep_per_hour": item.get("upkeep_per_hour", 0), "level": 1, "mining": False, "meta": item.get("meta", {}), "companyId": None, "rental": None, "purchased_at": now, "last_collected": now, "source": "clicker_case"}
 def _hardware_reward_doc(user_id, item): return {"userId": user_id, "itemId": item["id"], "category": item["category"], "name": item["name"], "specs": item.get("specs", {}), "farmId": None, "purchase_price": float(item.get("base_price") or item.get("price") or 1), "source": "clicker_case"}
 async def config(db):
@@ -78,7 +85,7 @@ async def _push_clicker_state(user_id, state):
 async def _collect_passive(db, user_id):
     doc = await db.clicker_progress.find_one({"userId": user_id})
     if not doc: return
-    now = datetime.now(timezone.utc); updated = doc.get("updatedAt") or doc.get("createdAt") or now
+    now = _now(); updated = doc.get("updatedAt") or doc.get("createdAt") or now
     if updated.tzinfo is None: updated = updated.replace(tzinfo=timezone.utc)
     elapsed = max(0.0, min((now - updated).total_seconds(), 86400.0)); income = sum(effective_level(doc, key) * income for key, _, _, _, income in UPGRADES); amount = int(elapsed * income)
     if amount > 0: await db.clicker_progress.update_one({"userId": user_id}, {"$inc": {"clicks": amount}, "$set": {"updatedAt": now}}); await _ensure_crypto_holding(db, user_id, amount)
@@ -90,7 +97,7 @@ async def get_clicker(current_user=Depends(get_current_user), db=Depends(get_db)
     uid = str(current_user["_id"]); await _collect_passive(db, uid); return view(await db.clicker_progress.find_one({"userId": uid}), await config(db), await _wallet_clicks(db, uid))
 class ClickPayload(BaseModel): count: int = Field(default=1, ge=1, le=MAX_CLICK_BATCH)
 async def _reserve_clicks(db, user_id, requested):
-    now_s = int(datetime.now(timezone.utc).timestamp())
+    now_s = int(_now().timestamp())
     # Атомарно: pipeline-обновление и возврат pre-image дают ту же выборку, по которой считается allowed.
     used = {"$cond": [{"$eq": [{"$ifNull": ["$clickWindow", -1]}, now_s]}, {"$ifNull": ["$clickWindowCount", 0]}, 0]}
     new_count = {"$add": [used, {"$min": [requested, {"$max": [0, {"$subtract": [MAX_CLICKS_PER_SECOND, used]}]}]}]}
@@ -103,7 +110,7 @@ async def click(payload: ClickPayload = ClickPayload(), current_user=Depends(req
     uid = str(current_user["_id"]); await _collect_passive(db, uid); allowed = await _reserve_clicks(db, uid, payload.count)
     if allowed:
         old = await db.clicker_progress.find_one({"userId": uid}, {"multiplier": 1}) or {}; amount = allowed * int(old.get("multiplier", 1) or 1)
-        await db.clicker_progress.update_one({"userId": uid}, {"$inc": {"clicks": amount}, "$set": {"updatedAt": datetime.now(timezone.utc)}, "$setOnInsert": {"userId": uid, "multiplier": 1}}, upsert=True); await _ensure_crypto_holding(db, uid, amount)
+        await db.clicker_progress.update_one({"userId": uid}, {"$inc": {"clicks": amount}, "$set": {"updatedAt": _now()}, "$setOnInsert": {"userId": uid, "multiplier": 1}}, upsert=True); await _ensure_crypto_holding(db, uid, amount)
     state = view(await db.clicker_progress.find_one({"userId": uid}), await config(db), await _wallet_clicks(db, uid))
     if allowed: await _push_clicker_state(uid, state)
     return state

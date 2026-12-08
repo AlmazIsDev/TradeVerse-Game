@@ -300,7 +300,8 @@ class CompanyCrypto(BaseModel):
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    from timeutil import now_utc
+    return now_utc()
 
 
 async def _members(db, company_id) -> list[dict]:

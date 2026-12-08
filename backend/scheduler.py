@@ -25,14 +25,24 @@ SCHEDULER_INTERVAL_S = int(os.getenv("SCHEDULER_INTERVAL_SECONDS", "60"))
 
 _task: Optional[asyncio.Task] = None
 
+# Доп-миры тикаются реже основного: полный _tick_db по каждой базе — тяжёлая
+# работа на удалённой Mongo, и без гейта она линейно удлиняет общий цикл.
+# Виртуальное время миров всё равно идёт быстрее, редкий тик = крупные шаги.
+WORLD_TICK_EVERY_N = 3
+_world_tick_counter = 0
+
 
 async def _tick():
+    global _world_tick_counter
     db = get_db()
     await _tick_db(db)
     # Доп-миры: тот же набор работ по каждой базе мира, но с активированным
     # миром — now_utc() внутри задач отдаёт ускоренное игровое время.
     import worlds as worlds_module
     import time as _time
+    _world_tick_counter += 1
+    if _world_tick_counter % WORLD_TICK_EVERY_N != 0:
+        return
     async for wdoc in db.worlds.find({}):
         worlds_module._cache[wdoc["number"]] = (wdoc, _time.monotonic())
         with worlds_module.world_scope(wdoc):

@@ -277,7 +277,14 @@ async def worlds_context(request: Request, call_next):
     token = None
     try:
         if world_number is not None:
-            token, wdb = await worlds_module.enter_request_world(get_db(), world_number)
+            try:
+                token, wdb = await worlds_module.enter_request_world(get_db(), world_number)
+            except HTTPException:
+                # Мир удалён/истёк-кэш: middleware живёт ВНЕ ExceptionMiddleware,
+                # необработанное исключение здесь = 500 на каждый запрос. Отдаём
+                # 401, чтобы фронт провёл refresh/разлогин и стёр мировой токен.
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail": "Мир недоступен — войдите заново"}, status_code=401)
             request.state.world_db = wdb
         return await call_next(request)
     finally:

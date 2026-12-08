@@ -117,7 +117,8 @@ REPAIR_COST_PCT = 0.01
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    from timeutil import now_utc
+    return now_utc()
 
 
 def _psus(comp: dict) -> list:

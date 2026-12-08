@@ -29,7 +29,8 @@ MAX_UNIT_PRICE = 100_000_000.0
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    from timeutil import now_utc
+    return now_utc()
 
 
 def _oid(s: str) -> ObjectId:

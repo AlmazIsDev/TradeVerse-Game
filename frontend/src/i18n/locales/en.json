@@ -4071,7 +4071,10 @@
     "inWorld": "in world",
     "amountPh": "Amount to withdraw",
     "all": "All",
-    "enterAmount": "Enter an amount"
+    "enterAmount": "Enter an amount",
+    "withdrawable": "Available to withdraw",
+    "withdrawHint": "starting capital cannot be withdrawn",
+    "onlyEarned": "You can only withdraw what you earned: {{n}} $"
   },
   "worldsAdmin": {
     "title": "Worlds",

@@ -23,6 +23,11 @@ from ledger import EXPENSE, INCOME, adjust_balance, record_transaction
 from networth import compute_net_worth
 from state_bank import credit_state, debit_state, get_state_balance
 
+
+def _now() -> datetime:
+    from timeutil import now_utc
+    return now_utc()
+
 router = APIRouter(prefix="/api/bank", tags=["bank"])
 
 LOAN_MAX_AMOUNT = 1_000_000_000.0
@@ -106,7 +111,7 @@ async def take_loan(
 
     loan = {
         "userId": user_id, "amount": payload.amount, "interest": interest,
-        "status": "active", "createdAt": datetime.now(timezone.utc),
+        "status": "active", "createdAt": _now(),
     }
     result = await db.bank_loans.insert_one(loan)
     await record_transaction(
@@ -159,7 +164,7 @@ async def open_deposit(
 
     deposit = {
         "userId": user_id, "amount": payload.amount, "rate": econ["deposit_rate"],
-        "status": "open", "openedAt": datetime.now(timezone.utc), "lastAccrual": datetime.now(timezone.utc),
+        "status": "open", "openedAt": _now(), "lastAccrual": _now(),
     }
     result = await db.bank_deposits.insert_one(deposit)
     await credit_state(db, payload.amount, CAT_DEPOSIT)
@@ -205,7 +210,7 @@ async def close_deposit(
 
 async def accrue_deposit(db: AsyncIOMotorDatabase, dep: dict) -> float:
     """Начисляет проценты по депозиту за прошедшие сутки; выплата — со счёта государства."""
-    now = datetime.now(timezone.utc)
+    now = _now()
     last = dep.get("lastAccrual") or dep["openedAt"]
     days = int((now - last).total_seconds() // 86400)
     if days <= 0:

@@ -33,7 +33,7 @@ from auth import (
     verify_password,
 )
 from database import client, get_db
-from ledger import CAT_SYSTEM, adjust_balance, record_transaction
+from ledger import CAT_SYSTEM, CAT_TRANSFER, INCOME, adjust_balance, record_transaction
 from timeutil import now_utc, reset_active_world, set_active_world
 
 logger = logging.getLogger("tradeverse.worlds")
@@ -86,7 +86,10 @@ def current_world() -> dict | None:
 
 # worlds_middleware (main.py) вызывает это до/после каждого запроса.
 async def enter_request_world(main_db, number: int | None):
-    """Возвращает (token, db): токен для сброса контекста, БД мира/основная."""
+    """Возвращает (token, db): токен для сброса контекста, БД мира/основная.
+
+    Замороженный мир пропускается (timeutil вернёт якорь — время стоит), 404
+    только для удалённого: вход НОВЫХ сессий в замороженный режет _enter_world."""
     if number is None:
         return None, main_db
     doc = await world_doc(main_db, number)
@@ -350,6 +353,32 @@ class WithdrawBody(BaseModel):
     amount: float
 
 
+async def _withdrawable_amount(wdb, user_id: str, starting: float) -> float:
+    """Сколько можно вывести: заработанное (income без переводов) минус стартовый капитал."""
+    rows = await wdb.transactions.aggregate([
+        {"$match": {"userId": str(user_id), "direction": INCOME, "category": {"$ne": CAT_TRANSFER}}},
+        {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+    ]).to_list(1)
+    earned = round(float(rows[0]["total"]) if rows else 0.0, 2)
+    return max(0.0, round(earned - starting, 2))
+
+
+@router.get("/{number}/withdrawable")
+async def withdrawable_in_world(number: int, user: dict = Depends(get_current_user)):
+    """Лимит вывода для плашки в шапке: earned − стартовый капитал."""
+    main_db = get_db()
+    doc = await world_doc(main_db, number)
+    if doc is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Мир не найден")
+    active = current_world()
+    if not active or active.get("number") != number:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы не в этом мире")
+    wdb = world_db(number)
+    return {
+        "withdrawable": await _withdrawable_amount(wdb, user["_id"], float(doc.get("starting_balance", 15000.0))),
+    }
+
+
 @router.post("/{number}/withdraw")
 async def withdraw_from_world(number: int, body: WithdrawBody, user: dict = Depends(get_current_user)):
     """Вывод указанной суммы в основной мир по курсу 1:scale.
@@ -372,6 +401,18 @@ async def withdraw_from_world(number: int, body: WithdrawBody, user: dict = Depe
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Основной аккаунт не найден")
 
     wdb = world_db(number)
+    # Выводить можно только ЗАРАБОТАННОЕ: income-транзакции мира минус
+    # стартовый капитал и переводы. Иначе копия создаётся с starting_balance
+    # и её можно сразу вывести в основной мир — каждый вход в новый мир
+    # печатал бы main-деньги из воздуха (starting_balance / scale). Переводы
+    # исключены: сообщник мог бы перекидывать стартовый капитал, «создавая» income.
+    withdrawable = await _withdrawable_amount(wdb, user["_id"], float(doc.get("starting_balance", 15000.0)))
+    if amount > withdrawable:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Вывести можно только заработанное: ${withdrawable:.2f} (стартовый капитал не выводится)",
+        )
+
     # Списание атомарно по условию: без гонки двойного вывода и без ухода в минус.
     drained = await wdb.users.find_one_and_update(
         {"_id": user["_id"], "balance": {"$gte": amount}},

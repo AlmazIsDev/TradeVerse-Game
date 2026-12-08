@@ -182,8 +182,16 @@ def _walk_price(coin: dict) -> dict:
 
 # In-memory кэш отформатированного рынка — чтобы не бить в БД на каждый рендер.
 # Наполняется из БД (её актуальность поддерживает Scheduler); TTL короткий.
-_MARKET_CACHE: dict = {"ts": None, "data": []}
+# Раздельный на БД ("main" / "world:<N>") — иначе мир показывает цены основной базы.
+_MARKET_CACHE: dict[str, dict] = {}
 _MARKET_CACHE_TTL_S = 5
+
+
+def _market_cache_slot() -> dict:
+    from timeutil import _active_world
+    world = _active_world.get()
+    key = f"world:{world.get('number')}" if world is not None else "main"
+    return _MARKET_CACHE.setdefault(key, {"ts": None, "data": []})
 
 
 def _format_coin(coin: dict) -> dict:
@@ -221,9 +229,10 @@ async def _read_market(db: AsyncIOMotorDatabase) -> list[dict]:
     эндпоинт не может «зависнуть» на внешнем API.
     """
     now = datetime.now(timezone.utc)
-    cached_ts = _MARKET_CACHE["ts"]
+    slot = _market_cache_slot()
+    cached_ts = slot["ts"]
     if isinstance(cached_ts, datetime) and (now - cached_ts).total_seconds() < _MARKET_CACHE_TTL_S:
-        return _MARKET_CACHE["data"]
+        return slot["data"]
 
     if await db.crypto_assets.count_documents({}) == 0:
         await ensure_coins_seeded(db)
@@ -231,8 +240,8 @@ async def _read_market(db: AsyncIOMotorDatabase) -> list[dict]:
     coins = [_format_coin(c) async for c in db.crypto_assets.find({})]
     await _attach_company_logos(db, coins)
     coins.sort(key=lambda c: c.get("marketCap") or (c.get("price", 0) * c.get("supply", 0)), reverse=True)
-    _MARKET_CACHE["ts"] = now
-    _MARKET_CACHE["data"] = coins
+    slot["ts"] = now
+    slot["data"] = coins
     return coins
 
 
@@ -315,7 +324,7 @@ async def maintain_crypto_market(db: AsyncIOMotorDatabase):
     synth = await get_synthetic_config(db)
     await run_bots(db, synth["crypto"])
     # Сбрасываем кэш чтения, чтобы следующий запрос увидел свежие цены.
-    _MARKET_CACHE["ts"] = None
+    _market_cache_slot()["ts"] = None
     # Рассылаем обновления по WebSocket
     if updates:
         await broadcast({"type": "market_update", "market": "crypto", "updates": updates})
@@ -370,7 +379,7 @@ async def _apply_trade_impact(
     )
     if record_history:
         await MarketDataService.record_snapshot(db, "crypto", symbol, display, force=True)
-    _MARKET_CACHE["ts"] = None
+    _market_cache_slot()["ts"] = None
     # WebSocket-оповещение о резком изменении цены от сделки
     if old_price != display:
         change = ((display - old_price) / old_price * 100) if old_price else 0.0
@@ -1138,7 +1147,7 @@ async def admin_update_coin(
     fields["updated_at"] = now_utc()
 
     await db.crypto_assets.update_one({"symbol": symbol}, {"$set": fields})
-    _MARKET_CACHE["ts"] = None
+    _market_cache_slot()["ts"] = None
     updated = await db.crypto_assets.find_one({"symbol": symbol})
     return _format_coin(updated)
 
@@ -1165,7 +1174,7 @@ async def admin_create_coin(
     }
     await db.crypto_assets.insert_one(doc)
     await MarketDataService.ensure_backfill(db, "crypto", symbol, payload.price, hourly_volatility)
-    _MARKET_CACHE["ts"] = None
+    _market_cache_slot()["ts"] = None
     created = await db.crypto_assets.find_one({"symbol": symbol})
     return _format_coin(created)
 
@@ -1182,7 +1191,7 @@ async def admin_delete_coin(
     result = await db.crypto_assets.delete_one({"symbol": symbol})
     if result.deleted_count == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Монета не найдена")
-    _MARKET_CACHE["ts"] = None
+    _market_cache_slot()["ts"] = None
     return {"deleted": True}
 
 

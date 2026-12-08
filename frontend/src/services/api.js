@@ -1633,6 +1633,11 @@ export async function withdrawFromWorld(number, amount) {
   })
 }
 
+/** Лимит вывода из мира (заработанное минус стартовый капитал). */
+export async function fetchWorldWithdrawable(number) {
+  return request(`/api/worlds/${number}/withdrawable`)
+}
+
 /** Админка: список всех миров. */
 export async function adminListWorlds() {
   return request('/api/admin/worlds')

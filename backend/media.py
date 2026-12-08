@@ -45,7 +45,8 @@ CHANCE_SCALE = 500000.0           # взнос, при котором дости
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    from timeutil import now_utc
+    return now_utc()
 
 
 def _success_chance(budget: float) -> float:

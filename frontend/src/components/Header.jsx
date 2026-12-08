@@ -5,7 +5,7 @@ import {
   toggleCardVisibility, fetchCurrentUser, getUserLevel,
   fetchNotifications, markNotificationRead, markAllNotificationsRead,
   acceptInvite, declineInvite, acceptApplication, declineApplication,
-  withdrawFromWorld,
+  withdrawFromWorld, fetchWorldWithdrawable,
 } from '../services/api'
 import ProfileCard from './ProfileCard'
 import StatusBadge from './StatusBadge'
@@ -527,6 +527,7 @@ function WorldBadge({ world, name, onWithdraw }) {
   const [scale, setScale] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [withdrawable, setWithdrawable] = useState(null)
 
   const openModal = () => {
     setMsg(null)
@@ -534,6 +535,7 @@ function WorldBadge({ world, name, onWithdraw }) {
     setOpen(true)
     // Свежий баланс мира: пропс balance шапки — из основной сессии.
     fetchCurrentUser().then(d => setBalance(d.balance)).catch(() => {})
+    fetchWorldWithdrawable(world).then(d => setWithdrawable(d.withdrawable)).catch(() => setWithdrawable(0))
     try {
       const stored = JSON.parse(localStorage.getItem('tradeverse_user') || '{}')
       if (stored.world_scale) setScale(stored.world_scale)
@@ -545,6 +547,10 @@ function WorldBadge({ world, name, onWithdraw }) {
     const value = parseFloat(String(amount).replace(',', '.'))
     if (!value || value <= 0) {
       setMsg(t('world.enterAmount', 'Введите сумму'))
+      return
+    }
+    if (withdrawable != null && value > withdrawable) {
+      setMsg(t('world.onlyEarned', 'Вывести можно только заработанное: {{n}} $', { n: formatMoney(withdrawable) }))
       return
     }
     setBusy(true)
@@ -580,6 +586,13 @@ function WorldBadge({ world, name, onWithdraw }) {
               {t('world.modalRate', 'Курс: 1 $ из мира = {{scale}} $ в основной аккаунт', { scale: scale ?? '?' })}
               {balance != null && <> · {t('world.inWorld', 'в мире')}: <b>{formatMoney(balance)} $</b></>}
             </p>
+            {withdrawable != null && (
+              <p className="world-modal-rate">
+                {t('world.withdrawable', 'Доступно к выводу')}: <b>{formatMoney(withdrawable)} $</b>
+                {' · '}
+                {t('world.withdrawHint', 'стартовый капитал не выводится')}
+              </p>
+            )}
             <form onSubmit={submit}>
               <input
                 type="text"
@@ -594,7 +607,11 @@ function WorldBadge({ world, name, onWithdraw }) {
                 <div className="world-modal-payout">→ {formatMoney(payout)} $</div>
               )}
               {balance != null && balance > 0 && (
-                <button type="button" className="world-modal-all" onClick={() => setAmount(String(balance))}>
+                <button
+                  type="button"
+                  className="world-modal-all"
+                  onClick={() => setAmount(String(withdrawable != null ? Math.min(balance, withdrawable) : balance))}
+                >
                   {t('world.all', 'Всё')}
                 </button>
               )}

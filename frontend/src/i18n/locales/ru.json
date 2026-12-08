@@ -4069,7 +4069,10 @@
     "inWorld": "в мире",
     "amountPh": "Сколько вывести",
     "all": "Всё",
-    "enterAmount": "Введите сумму"
+    "enterAmount": "Введите сумму",
+    "withdrawable": "Доступно к выводу",
+    "withdrawHint": "стартовый капитал не выводится",
+    "onlyEarned": "Вывести можно только заработанное: {{n}} $"
   },
   "worldsAdmin": {
     "title": "Миры",

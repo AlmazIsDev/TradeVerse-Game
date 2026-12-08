@@ -3995,7 +3995,10 @@
     "inWorld": "ワールド内",
     "amountPh": "引き出す金額",
     "all": "すべて",
-    "enterAmount": "金額を入力してください"
+    "enterAmount": "金額を入力してください",
+    "withdrawable": "引き出し可能額",
+    "withdrawHint": "初期資本は引き出せません",
+    "onlyEarned": "引き出せるのは稼いだ金額のみです: {{n}} $"
   },
   "worldsAdmin": {
     "title": "ワールド",

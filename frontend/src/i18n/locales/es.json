@@ -4060,7 +4060,10 @@
     "inWorld": "en el mundo",
     "amountPh": "Cantidad a retirar",
     "all": "Todo",
-    "enterAmount": "Introduce una cantidad"
+    "enterAmount": "Introduce una cantidad",
+    "withdrawable": "Disponible para retirar",
+    "withdrawHint": "el capital inicial no se puede retirar",
+    "onlyEarned": "Solo puedes retirar lo ganado: {{n}} $"
   },
   "worldsAdmin": {
     "title": "Mundos",

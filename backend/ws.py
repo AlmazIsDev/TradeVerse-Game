@@ -13,10 +13,11 @@ from bson import ObjectId
 from database import get_db
 
 
-async def _clicker_snapshot(user_id: str):
+async def _clicker_snapshot(user_id: str, db=None):
     from clicker import collect_passive_clicks
 
-    db = get_db()
+    if db is None:
+        db = get_db()
     await collect_passive_clicks(db, user_id)
     progress = await db.clicker_progress.find_one({"userId": user_id}, {"multiplier": 1}) or {}
     holding = await db.crypto_holdings.find_one({"userId": user_id, "symbol": "CLICKS"}, {"quantity": 1}) or {}
@@ -104,17 +105,37 @@ async def push_to_admins(db, message: dict):
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, token: str = Query(None)):
     user_id = None
+    world_number = None
     if token:
         try:
             payload = decode_access_token(token)
             uid = payload.get("sub")
             if uid and ObjectId.is_valid(uid):
                 user_id = uid
+            raw_world = payload.get("world")
+            if raw_world is not None:
+                world_number = int(raw_world)
         except Exception:
             user_id = None
     if not user_id:
         await websocket.close(code=1008)
         return
+
+    # _clicker_snapshot зовёт get_db() напрямую (dependency_overrides на WS не
+    # действуют) — для мирового юзера направляем её в базу мира, иначе она
+    # читает/пишет clicker_progress основной БД по чужому userId.
+    # wdoc храним, а не contextmanager: world_scope одноразовый, снапшоты идут
+    # каждые 5с на всё время жизни соединения.
+    snapshot = None
+    if world_number is not None:
+        try:
+            from database import get_db as _get_main_db
+            import worlds as worlds_module
+            wdoc = await worlds_module.world_doc(_get_main_db(), world_number)
+            if wdoc is not None:
+                snapshot = (wdoc, worlds_module.world_db(world_number))
+        except Exception:
+            snapshot = None
 
     await manager.connect(user_id, websocket)
     last_clicker_snapshot = 0.0
@@ -126,8 +147,11 @@ async def websocket_endpoint(websocket: WebSocket, token: str = Query(None)):
             except asyncio.TimeoutError:
                 if time.monotonic() - last_clicker_snapshot < CLICKER_SNAPSHOT_INTERVAL_S:
                     continue
+                if snapshot is None:
+                    continue  # мир удалён/заморожен — кликер в нём недоступен
                 try:
-                    await websocket.send_json(await _clicker_snapshot(user_id))
+                    with worlds_module.world_scope(snapshot[0]):
+                        await websocket.send_json(await _clicker_snapshot(user_id, snapshot[1]))
                     last_clicker_snapshot = time.monotonic()
                 except Exception:
                     manager.disconnect(user_id, websocket)

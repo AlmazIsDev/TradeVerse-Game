@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import random
 import re
 import time
@@ -20,6 +21,8 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
 )
+from logsetup import setup_hourly_file_logging
+setup_hourly_file_logging(os.path.join(os.path.dirname(__file__), "..", "logs"))
 logger = logging.getLogger("tradeverse")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 

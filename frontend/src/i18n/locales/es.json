@@ -867,6 +867,9 @@
     "repay": "Devolver",
     "loanIssued": "CrГ©dito concedido",
     "loanRepaid": "CrГ©dito devuelto",
+    "loanFrozen": "Crédito vencido — se decomisan bienes",
+    "loanDue": "hasta {{date}}",
+    "loanRecovered": "cubierto por subasta: {{amt}} $",
     "dailyRate": "Tasa diaria",
     "openDepositTitle": "Abrir depГіsito",
     "depositOpened": "DepГіsito abierto",
@@ -1353,7 +1356,36 @@
       "namePlaceholder": "p. ej. MiMoneda",
       "confirm": "Emitir"
     },
-    "logoUpload": "Subir logotipo"
+    "logoUpload": "Subir logotipo",
+    "duty": {
+      "label": "Función",
+      "none": "Sin función",
+      "clerk": "Secretario",
+      "procurement": "Compras",
+      "status": "Turnos completados: {{streak}} · estado: {{ok}}",
+      "stateOk": "al día",
+      "stateMiss": "turno fallado",
+      "missNote": "tu contribución a los ingresos de la empresa se reduce temporalmente a la mitad",
+      "taskTitle": "Informe de conciliación: introduce las cifras reales de la empresa",
+      "deadline": "hasta {{time}}",
+      "field": {
+        "budget": "Presupuesto de la empresa, $",
+        "assets": "Número de activos de la empresa",
+        "stock": "Almacén (total kg)"
+      },
+      "submit": "Enviar informe",
+      "noTask": "No hay informe abierto — el próximo llegará con tu turno",
+      "done": "Informe aceptado — turno completado",
+      "failed": "Informe rechazado: las cifras no coinciden",
+      "fillAll": "Rellena todos los campos",
+      "limitNote": "Límite diario de compras restante: ${{left}} de ${{limit}}",
+      "pickResource": "Elige un recurso…",
+      "pickWarehouse": "Elige un almacén…",
+      "qty": "Cantidad",
+      "procure": "Comprar",
+      "procured": "Compra de ${{total}} realizada",
+      "procureInvalid": "Elige recurso y almacén, e indica la cantidad"
+    }
   },
   "cityroof": {
     "buyWc": "Comprar WC",
@@ -1370,7 +1402,7 @@
     "help": "CГіmo jugar",
     "helpTitle": "CГіmo jugar a la Azotea de la ciudad",
     "helpText": "Elige un negocio rival, paga un ataque y adivina la combinaciГіn. Los propietarios ganan ingresos mientras poseen un negocio.",
-    "helpLeague": "Tu liga y tu sala se mantienen fijas durante la temporada. Las demГЎs salas son solo de consulta.",
+    "helpLeague": "Tu liga se basa en la reputación ganada solo en La Cúpula: capturar un negocio +25, perderlo −15, ganar la temporada +100. Todos empiezan con 1000, el máximo es 2000 (Novato <1100, Bronce, Plata, Oro, Platino, Diamante desde 1850). Las salas agrupan jugadores con reputación similar; Novato y Bronce también se dividen por capital: menos de 20 M$ y 20 M$ o más. Las salas se reorganizan cada temporada.",
     "activePlayer": "Jugador activo",
     "formerPlayer": "ParticipГі, sin propiedades actuales",
     "holdBonus": "Ingresos por posesiГіn",
@@ -1457,7 +1489,9 @@
       "shop_discount": "Descuento en equipamiento",
       "warcoin_discount": "Descuento en WarCoin",
       "daily_cash": "Ingresos diarios"
-    }
+    },
+    "reputation": "Reputación",
+    "reputationHelp": "Los puntos de reputación determinan tu liga. Solo crecen jugando en La Cúpula: captura +25, negocio perdido −15, victoria de temporada +100. Máximo 2000."
   },
   "mining": {
     "defaultFarmName": "Granja #{{n}}",
@@ -2122,7 +2156,9 @@
     "worldAccessRequested": "Solicitud enviada: espera la aprobación del admin",
     "worldPrivateTitle": "El mundo #{{n}} es privado",
     "worldPrivateHint": "Para entrar en este mundo, envía una solicitud: el admin la aprueba manualmente.",
-    "worldRequestAccess": "Solicitar acceso"
+    "worldRequestAccess": "Solicitar acceso",
+    "usernameHint": "Solo letras latinas, dígitos, _ y - (3–32 caracteres). Ejemplo: Trader2026",
+    "usernameInvalid": "El nombre debe contener solo letras latinas, dígitos, _ y - (3–32 caracteres)"
   },
   "admin": {
     "title": "Panel de administraciГіn",
@@ -2786,6 +2822,70 @@
     "copyright": "В© TradeVerseв„ў y colaboradores",
     "privacy": "PolГ­tica de privacidad"
   },
+  "privacy": {
+    "updated": "Última actualización: 8 de diciembre de 2026",
+    "sections": [
+      {
+        "title": "Disposiciones generales",
+        "paragraphs": [
+          "Esta política describe qué datos recopila y almacena el juego de navegador TradeVerse («nosotros», «el proyecto») y cómo se utilizan. Al registrarte en el juego, aceptas esta política."
+        ]
+      },
+      {
+        "title": "Qué datos almacenamos",
+        "paragraphs": [
+          "El registro solo pide un apodo y una contraseña. No solicitamos ni almacenamos correo electrónico, teléfono ni otros datos de contacto."
+        ],
+        "items": [
+          "Apodo y hash de la contraseña. La contraseña se guarda solo como hash irreversible, nunca en texto plano, ni siquiera por la administración.",
+          "Avatar y banner del perfil, si los subes.",
+          "Fecha de registro y ajustes de la interfaz (idioma, tema).",
+          "Datos del juego: saldo, operaciones, activos, empresas, granjas de minería, historial de movimientos.",
+          "Solicitudes de soporte: texto de los tickets y correspondencia relacionada."
+        ]
+      },
+      {
+        "title": "Niños y adolescentes",
+        "paragraphs": [
+          "TradeVerse no pide datos que permitan identificar a una persona: ni nombre real, ni edad, ni contactos. Se puede jugar bajo un apodo de juego. Si tienes menos de 14 años, recomendamos jugar con el consentimiento de tus padres o tutores."
+        ]
+      },
+      {
+        "title": "Inicio de sesión y cookies",
+        "paragraphs": [
+          "Tras iniciar sesión, el token de sesión se guarda en el localStorage de tu navegador: eso evita escribir la contraseña en cada visita. No usamos analítica de terceros ni rastreadores publicitarios, y no hay cookies publicitarias."
+        ]
+      },
+      {
+        "title": "Quién puede ver tus datos",
+        "paragraphs": [
+          "Tu apodo, avatar, capital y logros son visibles para otros jugadores en la clasificación y los perfiles: es parte del juego. La contraseña, el token de sesión y los datos internos solo los ve el servidor."
+        ],
+        "items": [
+          "La administración puede consultar los datos del juego al atender tickets e incidentes.",
+          "No vendemos ni compartimos los datos de los jugadores con terceros."
+        ]
+      },
+      {
+        "title": "Servicios externos",
+        "paragraphs": [
+          "Para las cotizaciones del juego, el servidor solicita datos públicos de mercado a proveedores externos (CoinGecko, Finnhub). Estas peticiones las hace el backend en su propio nombre; tus datos personales no se envían a ellos."
+        ]
+      },
+      {
+        "title": "Eliminación de datos",
+        "paragraphs": [
+          "Puedes solicitar la eliminación de tu cuenta y sus datos desde la pestaña «Soporte» del juego o a través del repositorio del proyecto. La eliminación es irreversible: el saldo, los activos y el historial se borran junto con la cuenta."
+        ]
+      },
+      {
+        "title": "Cambios de la política",
+        "paragraphs": [
+          "Podemos actualizar esta política. La versión actual siempre está disponible en la pestaña «Política de privacidad» del juego; los cambios importantes se anuncian en las notificaciones del juego."
+        ]
+      }
+    ]
+  },
   "upgrade": {
     "title": "Mejoras",
     "currentLevel": "Nivel",
@@ -2997,7 +3097,7 @@
     "workersKpiHelp": "Trabajadores actuales frente al personal disponible; el personal afecta a la eficiencia de producciГіn.",
     "workersSaved": "Trabajadores actualizados: {{count}}",
     "workersHint": "Eficiencia = trabajadores/dotaciГіn del catГЎlogo (mГЎx. Г—2). Sin trabajadores вЂ” no hay producciГіn.",
-    "food": "Alimento (pan)",
+    "food": "Alimento de trabajadores",
     "foodBuy": "Pedir pan",
     "foodStock": "Stock de pan",
     "foodHint": "Cada trabajador consume 0,5 kg de pan por hora. Alimentados Г—1,0, hambrientos Г—0,6.",
@@ -3012,6 +3112,8 @@
     "haulNow": "Enviar camiones",
     "truckBusy": "En ruta",
     "sell": "Vender",
+    "sellQuarter": "Vender 25%",
+    "sellAllShort": "Todo",
     "sellHint": "Precio: ${{price}} por unidad",
     "recipe": "Receta: {{consumes}} trigo/h в†’ {{produces}} pan/h (dotaciГіn completa)",
     "efficiency": "Eficiencia",
@@ -3032,7 +3134,11 @@
     "res_gold": "Oro",
     "res_diamond": "Diamante",
     "res_wood": "Madera",
-    "res_processed_wood": "Madera procesada"
+    "res_processed_wood": "Madera procesada",
+    "hireCost": "Contratación: ${{cost}} por trabajador",
+    "salaryPerH": "Salario: ${{salary}}/h por trabajador",
+    "payrollNow": "Ahora",
+    "workersHired": "Contratados {{hired}} por ${{cost}}: {{count}}/{{max}}"
   },
   "rename": {
     "title": "Renombrar",

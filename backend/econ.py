@@ -45,6 +45,7 @@ DEFAULT_ECON = {
     # ── Банк государства ─────────────────────────────────────────────────────
     "electricity_fee_rate": 0.05,   # доля комиссии с оплаты электроэнергии → счёт государства
     "loan_rate": 0.10,              # процент кредита (доля от суммы) → счёт государства
+    "loan_term_days": 7,            # срок кредита в сутках; просрочка → заморозка и взыскание
     "deposit_rate": 0.02,           # процент депозита (доля в сутки) → списывается со счёта государства
 }
 
@@ -78,6 +79,7 @@ class EconConfigUpdate(BaseModel):
     infra_warehouse_rate: Optional[float] = None
     electricity_fee_rate: Optional[float] = None
     loan_rate: Optional[float] = None
+    loan_term_days: Optional[int] = None
     deposit_rate: Optional[float] = None
 
 

@@ -13,7 +13,7 @@ import { toast } from './Toast'
 import {
   Castle, Coins, Shield, Swords, X, Lock, PlusCircle,
   Gift, Zap, ShieldPlus, Clock, Trophy, DoorOpen, Users, Eye,
-  DollarSign,
+  DollarSign, Star,
 } from 'lucide-react'
 
 function formatCountdown(sec) {
@@ -351,6 +351,10 @@ function CityRoofTab({ balance = 0, onBalanceChange, currentUserId }) {
           <span className="wc-league">{t(`cityroof.leagues.${wc.league}`, wc.league)} · {formatCompact(wc.price)} $</span>
           <button className="wc-buy" onClick={() => setBuyModal(true)}><PlusCircle size={14} /> {t('cityroof.buyWc')}</button>
         </div>
+        <div className="wc-chip cityroof-rep-chip" title={t('cityroof.reputationHelp')}>
+          <Star size={16} />
+          <span className="wc-balance">{t('cityroof.reputation')}: {map?.reputation ?? '—'}/{map?.reputationMax ?? 2000}</span>
+        </div>
         <div className={`cityroof-status ${map?.isActive ? 'active' : ''}`}>
           {t('cityroof.season')} {map?.season} · {map?.isActive ? t('cityroof.eventActive') : t('cityroof.eventClosed')}
         </div>
@@ -462,6 +466,9 @@ function CityRoofTab({ balance = 0, onBalanceChange, currentUserId }) {
               <span className="cityroof-rank-stats">
                 <span className="cityroof-rank-wc" title={t('cityroof.warcoinShort')}>
                   <Coins size={11} /> {formatCompact(p.warcoin)}
+                </span>
+                <span className="cityroof-rank-rep" title={t('cityroof.reputation')}>
+                  <Star size={11} /> {p.reputation ?? '—'}
                 </span>
                 <span className={`cityroof-rank-biz ${p.businesses > 0 ? 'has' : ''}`} title={t('cityroof.capturedCount')}>
                   <Castle size={11} /> {p.businesses}

@@ -84,6 +84,12 @@ async def _tick_db(db):
         await production_tick(db)
     except Exception as exc:
         logger.warning("production tick failed: %s", exc, exc_info=True)
+    # 4c) Смены сотрудников: просрочка документов, генерация новых (company_duties.py).
+    try:
+        from company_duties import sweep_duty_tasks
+        await sweep_duty_tasks(db)
+    except Exception as exc:
+        logger.warning("company duty sweep failed: %s", exc, exc_info=True)
     # 5) Крыша города: автосбор дохода со зданий (персональный КД у бизнеса).
     try:
         await cityroof.sweep_business_income(db)
@@ -105,6 +111,19 @@ async def _tick_db(db):
         await accrue_p2p_loans(db)
     except Exception as exc:
         logger.warning("p2p loan accrual failed: %s", exc, exc_info=True)
+    # 5d-bis) Банковские депозиты: суточные проценты (см. bank_credit.py).
+    # Без этого начисление случалось только при закрытии вклада.
+    try:
+        from bank_credit import accrue_all_deposits
+        await accrue_all_deposits(db)
+    except Exception as exc:
+        logger.warning("deposit accrual failed: %s", exc, exc_info=True)
+    # 5d-ter) Гос. кредиты: срок/просрочка/заморозка/изъятие/аукцион (bank_credit.py).
+    try:
+        from bank_credit import process_credit_recovery
+        await process_credit_recovery(db)
+    except Exception as exc:
+        logger.warning("credit recovery failed: %s", exc, exc_info=True)
     # 5e) Аукцион бизнесов игроков: закрытие просроченных лотов (см. player_auctions.py).
     try:
         from player_auctions import process_player_auctions

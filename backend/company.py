@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from typing import Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -322,7 +322,9 @@ def _hours_since(company: dict) -> float:
 
 
 async def _staff_factor(db, company_id: str, members: list) -> "tuple[float, list]":
-    """(staff_factor, per_member для UI); см. комментарий к ROLE_BONUSES."""
+    """(staff_factor, per_member для UI); см. комментарий к ROLE_BONUSES.
+    Сотрудник с обязанностью и проваленной сменой (company_duties.duty_factor)
+    вносит в staff_factor половину бонуса роли."""
     total = 0.0
     per_member = []
     user_ids = [m["userId"] for m in members if ObjectId.is_valid(m.get("userId", ""))]
@@ -334,9 +336,10 @@ async def _staff_factor(db, company_id: str, members: list) -> "tuple[float, lis
         )
         async for u in cursor:
             users[str(u["_id"])] = u.get("username")
+    from company_duties import duty_factor
     for m in members:
         role = m.get("role", "worker")
-        bonus = ROLE_BONUSES.get(role, DEFAULT_ROLE_BONUS)
+        bonus = ROLE_BONUSES.get(role, DEFAULT_ROLE_BONUS) * duty_factor(m)
         total += bonus
         per_member.append({
             "userId": m.get("userId"),
@@ -441,7 +444,9 @@ async def _serialize(db, company: dict, viewer_id: str = None) -> dict:
              "username": users_by_id.get(m["userId"], {}).get("username", m.get("username")),
              "avatar": users_by_id.get(m["userId"], {}).get("avatar"),
              "role": m.get("role", "worker"), "salary": round(m.get("salary", 0.0), 2),
-             "roleTitle": m.get("role_title") or "", "permissions": m.get("permissions", [])}
+             "roleTitle": m.get("role_title") or "", "permissions": m.get("permissions", []),
+             "duty": m.get("duty"), "dutyOk": bool(m.get("duty_ok", True)),
+             "dutyStreak": int(m.get("duty_streak", 0))}
             for m in members
         ],
     ]
@@ -453,6 +458,7 @@ async def _serialize(db, company: dict, viewer_id: str = None) -> dict:
         "isOpen": company.get("isOpen", True),
         "visibleInSearch": company.get("visibleInSearch", True),
         "budget": round(company.get("budget", 0.0), 2),
+        "frozen": bool(company.get("frozen")),
         "createdAt": company.get("created_at").isoformat() if isinstance(company.get("created_at"), datetime) else None,
         "revenuePerHour": revenue,
         "baseRevenuePerHour": base_revenue,
@@ -498,6 +504,13 @@ async def _require_company(db, user_id):
     if not company:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "У вас нет компании")
     return company
+
+
+def _require_not_frozen(company: dict):
+    """Замороженная банком компания (долг владельца) — только просмотр."""
+    if company.get("frozen"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Компания заморожена банком: погасите кредит владельца")
 
 
 # ── Company CRUD ─────────────────────────────────────────────────────────────
@@ -590,6 +603,7 @@ async def _disband(db: AsyncIOMotorDatabase, company: dict):
     await db.company_members.delete_many({"companyId": cid})
     await db.company_invites.delete_many({"companyId": cid})
     await db.company_applications.delete_many({"companyId": cid})
+    await db.company_tasks.delete_many({"companyId": cid})
     await db.companies.delete_one({"_id": company["_id"]})
 
 
@@ -669,6 +683,7 @@ async def disband_company(
     """Распустить компанию (только владелец). Необратимо."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     await _disband(db, company)
     return {"ok": True}
 
@@ -872,6 +887,54 @@ async def update_salary(
     return {"company": await _serialize(db, company, user_id)}
 
 
+class DutyUpdate(BaseModel):
+    duty: Optional[str] = None
+
+    @field_validator("duty")
+    @classmethod
+    def duty_ok(cls, v):
+        from company_duties import DUTIES
+        if v is not None and v not in DUTIES:
+            raise ValueError("Неизвестная обязанность")
+        return v
+
+
+@router.patch("/members/{member_user_id}/duty")
+async def set_member_duty(
+    member_user_id: str,
+    payload: DutyUpdate,
+    current_user: dict = Depends(require_allowed("company_members")),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+):
+    """Назначить сотруднику обязанность (clerk/procurement) или снять её (None)."""
+    from company_duties import DUTIES, SHIFT_HOURS
+    user_id = str(current_user["_id"])
+    company = await _require_company(db, user_id)
+    member = await db.company_members.find_one(
+        {"companyId": str(company["_id"]), "userId": member_user_id})
+    if not member:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Сотрудник не найден")
+    updates = {"duty": payload.duty, "duty_ok": True, "duty_streak": 0}
+    if payload.duty == "clerk":
+        # Открытый документ прежней смены гасим: лимит на один активный документ.
+        await db.company_tasks.update_many(
+            {"companyId": str(company["_id"]), "userId": member_user_id, "status": "open"},
+            {"$set": {"status": "cancelled"}})
+        # Первая смена стартует сразу: sweeps_duty_tasks докатит документ на тике,
+        # но сотрудник увидит его только после перезахода — генерируем здесь.
+        from company_duties import _snapshot_fields
+        fields = await _snapshot_fields(db, company)
+        await db.company_tasks.insert_one({
+            "companyId": str(company["_id"]), "userId": member_user_id,
+            "fields": fields, "status": "open",
+            "created_at": _now(),
+            "expires_at": _now() + timedelta(hours=SHIFT_HOURS),
+        })
+    await db.company_members.update_one(
+        {"_id": member["_id"]}, {"$set": updates})
+    return {"company": await _serialize(db, company, user_id)}
+
+
 @router.patch("/owner-salary")
 async def update_owner_salary(
     payload: OwnerSalaryUpdate,
@@ -902,6 +965,10 @@ async def fire_member(
     )
     if res.deleted_count == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Сотрудник не найден")
+    # Документ уволенного гасим, чтобы не висел открытым до просрочки.
+    await db.company_tasks.update_many(
+        {"companyId": str(company["_id"]), "userId": member_user_id, "status": "open"},
+        {"$set": {"status": "cancelled"}})
     await push_notification(
         db, member_user_id, "company",
         "Увольнение", f"Вы больше не работаете в «{company['name']}».",
@@ -1091,6 +1158,7 @@ async def collect_profit(
     """Собрать доход активов компании в бюджет и выплатить зарплаты из него."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     # «Присваиваем» интервал условным апдейтом last_tick по прочитанному значению:
@@ -1176,6 +1244,7 @@ async def deposit_to_budget(
 ):
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     new_balance = await adjust_balance(db, user_id, -payload.amount)
     if new_balance is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Недостаточно средств")
@@ -1197,6 +1266,7 @@ async def withdraw_from_budget(
 ):
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     updated = await db.companies.find_one_and_update(
         {"_id": company["_id"], "budget": {"$gte": payload.amount}},
         {"$inc": {"budget": -payload.amount}},
@@ -1235,6 +1305,7 @@ async def company_ipo(
     """IPO: цена = капитал/выпуск; листинг и founder-доля оплачиваются из бюджета (cash-backed)."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     if company.get("stockSymbol"):
@@ -1317,6 +1388,7 @@ async def company_pay_dividend(
     """Дивиденды всем держателям (включая владельца) атомарно из бюджета компании."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     symbol = company.get("stockSymbol")
     if not symbol:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "У компании нет размещённой акции")
@@ -1385,6 +1457,7 @@ async def company_issue_crypto(
     """Эмиссия монеты (аналог IPO): цена = капитал/supply; сбор и выручка биржи — через бюджет."""
     user_id = str(current_user["_id"])
     company = await _require_company(db, user_id)
+    _require_not_frozen(company)
     cid = str(company["_id"])
 
     if company.get("cryptoSymbol"):

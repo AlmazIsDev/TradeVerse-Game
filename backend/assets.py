@@ -53,15 +53,9 @@ _ASSET_CATEGORY = {
     TYPE_CAR: CAT_REALESTATE,
 }
 
-# Временно запрещённые к покупке активы (Поле, Шахта, Лесопилка, Завод видеокарт, Пекарня).
-# Ограничение временное — убирать этот список, когда покупку нужно будет вернуть.
-TEMP_DISABLED_SLUGS = {
-    "admin-src-mine-1",      # Шахта
-    "admin-src-field-1",     # Поле
-    "admin-src-sawmill-1",   # Лесопилка
-    "admin-fac-gpu-1",       # Завод видеокарт
-    "admin-fac-bakery-1",    # Пекарня
-}
+# Временно запрещённые к покупке активы. Пусто: производство открыто
+# (источники/заводы управляются через production.py).
+TEMP_DISABLED_SLUGS = set()
 
 
 def _ledger_category(asset_or_type) -> str:
@@ -343,7 +337,7 @@ _ADMIN_MARKET_BUSINESSES = [
 _ADMIN_MARKET_FACTORIES = [
     {"slug": "admin-fac-gpu-1", "type": TYPE_FACTORY, "category": "gpu", "name": "Завод видеокарт",
      "rarity": "rare", "price": 250000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 24, "meta": {"produces": "gpu", "outputPerHour": 4}},
+     "employees": 24, "meta": {"produces": "gpu", "outputPerHour": 4, "capacity": 20000}},
     # Пекарня: пшеница → хлеб (физические ресурсы, логистика фур, production.py).
     {"slug": "admin-fac-bakery-1", "type": TYPE_FACTORY, "category": "bakery", "name": "Пекарня",
      "rarity": "rare", "price": 1200000, "income_per_hour": 0, "upkeep_per_hour": 0,
@@ -351,18 +345,28 @@ _ADMIN_MARKET_FACTORIES = [
                                "outputPerHour": 120, "consumesPerHour": 240, "capacity": 30000}},
 ]
 
-# Источники копят РЕСУРС в хранилище (production.py), а не деньги; цены/добыча/
-# ёмкость ×100 — окупаемость ~4 суток при штатном составе.
+# Источники копят РЕСУРС в хранилище (production.py), а не деньги.
+# Окупаемость выровнена в коридор ~5–10 суток при штатном составе:
+# шахта 121ч, поле 110ч (2.2M/($8×1800)), лесопилка 120ч (4.8M/($40×800)).
+# Поле делает 1800/ч (не 800): пшеница нужна пекарне (2:1) и дешёвая сама по себе.
 _ADMIN_MARKET_SOURCES = [
     {"slug": "admin-src-mine-1", "type": TYPE_SOURCE, "category": "mine", "name": "Шахта",
      "rarity": "common", "price": 3500000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 8, "meta": {"resource": "metal", "outputPerHour": 600, "capacity": 50000}},
+     "employees": 8,
+     # Состав жил: metal базовый, copper/bronze — попутная добыча (доли выпуска).
+     "meta": {"resource": "metal",
+              "resources": {"metal": 0.6, "copper": 0.3, "bronze": 0.1},
+              "outputPerHour": 500, "capacity": 50000}},
     {"slug": "admin-src-field-1", "type": TYPE_SOURCE, "category": "field", "name": "Поле",
      "rarity": "common", "price": 2200000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 6, "meta": {"resource": "food", "outputPerHour": 800, "capacity": 60000}},
+     "employees": 6, "meta": {"resource": "wheat", "outputPerHour": 1800, "capacity": 60000}},
     {"slug": "admin-src-sawmill-1", "type": TYPE_SOURCE, "category": "sawmill", "name": "Лесопилка",
      "rarity": "uncommon", "price": 4800000, "income_per_hour": 0, "upkeep_per_hour": 0,
-     "employees": 10, "meta": {"resource": "wood", "outputPerHour": 500, "capacity": 45000}},
+     "employees": 10,
+     # Обработка части досок на месте: иначе processed_wood (рецепт GPU) неоткуда взять.
+     "meta": {"resource": "wood",
+              "resources": {"wood": 0.7, "processed_wood": 0.3},
+              "outputPerHour": 800, "capacity": 45000}},
 ]
 
 # 16 складов, шкала площади 50..100000 м²; цена/rarity — формула adminCatalog.js.
@@ -1181,29 +1185,39 @@ def _fallback_factory(slug: str) -> Optional[dict]:
         return {"slug": slug, "type": TYPE_FACTORY, "category": "gpu",
                 "name": "Завод видеокарт", "rarity": "rare", "price": 250000,
                 "income_per_hour": 0, "upkeep_per_hour": 0, "employees": 24,
-                "meta": {"produces": "gpu", "outputPerHour": 4}}
+                "meta": {"produces": "gpu", "outputPerHour": 4, "capacity": 20000}}
     if slug == "admin-fac-bakery-1":
         return {"slug": slug, "type": TYPE_FACTORY, "category": "bakery",
                 "name": "Пекарня", "rarity": "rare", "price": 1200000,
                 "income_per_hour": 0, "upkeep_per_hour": 0, "employees": 20,
                 "meta": {"produces": "bread", "input": "wheat",
-                         "outputPerHour": 120, "consumesPerHour": 240, "capacity": 30000}}
+                         "outputPerHour": 120, "consumesPerHour": 360, "capacity": 30000}}
 
 
 def _fallback_source(slug: str) -> Optional[dict]:
+    # Цифры синхронизированы с _ADMIN_MARKET_SOURCES (баланс ~110–125 ч окупаемости).
     SRC = {
-        "admin-src-mine-1": ("Шахта", "common", 3500000, 8, "metal", 600, 50000),
-        "admin-src-field-1": ("Поле", "common", 2200000, 6, "food", 800, 60000),
-        "admin-src-sawmill-1": ("Лесопилка", "uncommon", 4800000, 10, "wood", 500, 45000),
+        "admin-src-mine-1": ("Шахта", "common", 3500000, 8,
+                             {"metal": 0.6, "copper": 0.3, "bronze": 0.1}, 500, 50000),
+        "admin-src-field-1": ("Поле", "common", 2200000, 6, "wheat", 1800, 60000),
+        "admin-src-sawmill-1": ("Лесопилка", "uncommon", 4800000, 10,
+                             {"wood": 0.7, "processed_wood": 0.3}, 800, 45000),
     }
     info = SRC.get(slug)
     if not info:
         return None
     name, rarity, price, employees, resource, out, cap = info
+    meta = {"outputPerHour": out, "capacity": cap}
+    if isinstance(resource, dict):
+        # Несколько жил: resource = {res_id: доля выпуска}.
+        meta["resources"] = dict(resource)
+        meta["resource"] = next(iter(resource))
+    else:
+        meta["resource"] = resource
     return {"slug": slug, "type": TYPE_SOURCE, "category": _src_category(slug),
             "name": name, "rarity": rarity, "price": price,
             "income_per_hour": 0, "upkeep_per_hour": 0, "employees": employees,
-            "meta": {"resource": resource, "outputPerHour": out, "capacity": cap}}
+            "meta": meta}
 
 
 def _src_category(slug: str) -> str:
@@ -1967,6 +1981,9 @@ async def transfer_to_company(
     company = await db.companies.find_one({"ownerId": user_id})
     if not company:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Сначала создайте компанию")
+    if company.get("frozen"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Компания заморожена банком: погасите кредит владельца")
     await db.user_assets.update_one(
         {"_id": asset["_id"]},
         {"$set": {"companyId": str(company["_id"]), "rental": None, "last_collected": _now()}},

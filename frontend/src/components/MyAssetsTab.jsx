@@ -82,7 +82,6 @@ function MyAssetsTab({ defaultType = 'realestate', balance = 0, onBalanceChange,
   const [rentForm, setRentForm] = useState({ minHours: '6' })
   const [tuneModal, setTuneModal] = useState(null)   // car asset
   const [upgradeModal, setUpgradeModal] = useState(null)  // актив в модалке «Улучшения»
-  const [gpuModal, setGpuModal] = useState(null)          // завод видеокарт — модалка «Управление заводом»
   const [shopModal, setShopModal] = useState(null)        // завод видеокарт — редактор магазина (цены, публикация)
   const [confirm, setConfirm] = useState(null)       // { title, message, danger, onConfirm }
   const [bulkSellSlug, setBulkSellSlug] = useState('')
@@ -539,13 +538,13 @@ function MyAssetsTab({ defaultType = 'realestate', balance = 0, onBalanceChange,
         onClick: () => { setFieldModal(a); setMenuOpenId(null) },
       })
     }
-    // Завод видеокарт: кнопка «Управление заводом» (модалка с параметрами завода)
+    // Завод видеокарт: панель производства (работники/еда/фуры — там же компоненты)
     // и «Управлять магазином» (редактор цен и публикации магазина).
     if (isGpuFactory) {
       actions.push({
-        key: 'manage-gpu-factory', disabled: busy, icon: <Pickaxe size={15} />,
+        key: 'manage-production', disabled: busy, icon: <Pickaxe size={15} />,
         label: t('gpuFactory.manage', 'Управление заводом'),
-        onClick: () => { setGpuModal(a); setMenuOpenId(null) },
+        onClick: () => { setProductionModal(a); setMenuOpenId(null) },
       })
       actions.push({
         key: 'manage-gpu-shop', disabled: busy, icon: <Store size={15} />,
@@ -556,7 +555,7 @@ function MyAssetsTab({ defaultType = 'realestate', balance = 0, onBalanceChange,
     // Шахта/лесопилка, пекарня (завод produces='bread') и склад: панель
     // производства — работники, еда, хранилище, фуры, получатель, продажа.
     const isBakery = a.type === 'factory' && a.meta?.produces === 'bread'
-    if (!isGpuFactory && ((a.type === 'source' && a.category !== 'field') || isBakery || a.type === 'warehouse')) {
+    if ((a.type === 'source' && a.category !== 'field') || isBakery || isGpuFactory || a.type === 'warehouse') {
       actions.push({
         key: 'manage-production', disabled: busy,
         icon: isBakery ? <Package size={15} /> : (a.type === 'warehouse' ? <Warehouse size={15} /> : <Pickaxe size={15} />),
@@ -785,7 +784,6 @@ function MyAssetsTab({ defaultType = 'realestate', balance = 0, onBalanceChange,
                     <button className="source-primary-action" onClick={() => {
                       setMenuOpenId(null)
                       if (a.category === 'field') setFieldModal(a)
-                      else if (a.meta?.produces === 'gpu') setGpuModal(a)
                       else setProductionModal(a)
                     }}>
                       {a.category === 'field' ? <Sprout size={15} /> : <Pickaxe size={15} />}
@@ -819,26 +817,6 @@ function MyAssetsTab({ defaultType = 'realestate', balance = 0, onBalanceChange,
       {upgradeModal && (
         <UpgradeModal asset={upgradeModal} balance={balance} busy={busyId === upgradeModal.id}
           onClose={() => setUpgradeModal(null)} onConfirm={submitUpgrade} />
-      )}
-
-      {gpuModal && (
-        <div className="modal-overlay" onClick={() => setGpuModal(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <button className="crypto-modal-close" title={t('common.close')} aria-label={t('common.close')} onClick={() => setGpuModal(null)}><X size={18} /></button>
-            <h3><Pickaxe size={17} /> {t('gpuFactory.manage', 'Управление заводом')}: {nameOf(gpuModal)}</h3>
-            <div className="asset-stats">
-              <div className="asset-stat"><span>{t('myassets.level')}</span><b>{gpuModal.level}</b></div>
-              <div className="asset-stat"><span>{t('myassets.value')}</span><b>${formatMoney(gpuModal.value)}</b></div>
-              <div className="asset-stat"><span>{t('market.employees')}</span><b>{gpuModal.employees ?? '—'}</b></div>
-              <div className="asset-stat"><span>{t('gpuFactory.output', 'Выпуск')}</span><b>{gpuModal.meta?.outputPerHour ?? 0} {t('gpuFactory.unitsPerHour', 'шт./ч')}</b></div>
-            </div>
-            <div className="modal-buttons">
-              <button className="stock-btn buy-btn" onClick={() => { setShopModal(gpuModal); setGpuModal(null) }}>
-                <Store size={14} /> {t('gpuShop.manage')}
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {shopModal && (

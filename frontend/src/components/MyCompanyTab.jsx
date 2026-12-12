@@ -4,11 +4,12 @@ import {
   fetchCompany, fetchCompanyCandidate, createCompany, inviteEmployee, updateMemberSalary,
   fireMember, collectCompanyProfit, companyDeposit, companyWithdraw,
   fetchCompanies, applyToCompany, updateCompanySettings, disbandCompany, leaveCompany,
-  updateOwnerSalary, companyIpo, companyDividend,
+  updateOwnerSalary, companyIpo, companyDividend, setMemberDuty,
   companyRecallStock, companyIssueCrypto, companyRecallCrypto,
 } from '../services/api'
 import TransactionsPanel, { formatMoney, formatCompact } from './TransactionsPanel'
 import CompanyAssetsPanel from './CompanyAssetsPanel'
+import DutyPanel from './DutyPanel'
 import PlayerProfileModal from './PlayerProfileModal'
 import ConfirmDialog from './ConfirmDialog'
 import { toast } from './Toast'
@@ -71,7 +72,7 @@ function MyCompanyTab({ balance = 0, onBalanceChange }) {
   const [companySearch, setCompanySearch] = useState('')
   const [invite, setInvite] = useState({ username: '', role: 'worker', salary: '' })
   const [editing, setEditing] = useState(null)      // owner-salary inline edit { userId, salary }
-  const [memberSettings, setMemberSettings] = useState(null) // { userId, username, salary, roleTitle, permissions }
+  const [memberSettings, setMemberSettings] = useState(null) // { userId, username, salary, roleTitle, permissions, duty }
   const [moneyModal, setMoneyModal] = useState(null) // 'deposit' | 'withdraw'
   const [moneyAmount, setMoneyAmount] = useState('')
   const [showAssets, setShowAssets] = useState(false)
@@ -505,6 +506,9 @@ function MyCompanyTab({ balance = 0, onBalanceChange }) {
         />
       )}
 
+      {/* Обязанности текущего пользователя: документ-сверка / закупки (не для владельца) */}
+      {!data.isOwner && <DutyPanel onCompanyRefresh={load} />}
+
       {/* Акции компании — IPO и дивиденды (только владелец управляет) */}
       <div className="company-section">
         <h3><LineChart size={16} /> {t('company.ipo.title')}</h3>
@@ -667,6 +671,8 @@ function MyCompanyTab({ balance = 0, onBalanceChange }) {
                         userId: m.userId, username: m.username,
                         salary: String(m.salary), roleTitle: m.roleTitle || '',
                         permissions: Array.isArray(m.permissions) ? m.permissions : [],
+                        duty: m.duty || '',
+                        _origDuty: m.duty || '',
                       })}>
                       <Settings size={14} />
                     </button>
@@ -738,6 +744,15 @@ function MyCompanyTab({ balance = 0, onBalanceChange }) {
                 value={memberSettings.roleTitle}
                 onChange={e => setMemberSettings({ ...memberSettings, roleTitle: e.target.value })} />
             </div>
+            <div className="modal-quantity">
+              <label>{t('company.duty.label')}:</label>
+              <select value={memberSettings.duty}
+                onChange={e => setMemberSettings({ ...memberSettings, duty: e.target.value })}>
+                <option value="">{t('company.duty.none')}</option>
+                <option value="clerk">{t('company.duty.clerk')}</option>
+                <option value="procurement">{t('company.duty.procurement')}</option>
+              </select>
+            </div>
             <div className="member-perms">
               <span className="member-perms-label">{t('company.permissions')}</span>
               {permOptions.map(p => (
@@ -757,11 +772,24 @@ function MyCompanyTab({ balance = 0, onBalanceChange }) {
             <div className="modal-buttons">
               <button className="stock-btn buy-btn" disabled={busy || !(Number(memberSettings.salary) > 0)}
                 onClick={() => run(
-                  () => updateMemberSalary(memberSettings.userId, {
-                    salary: Number(memberSettings.salary),
-                    role_title: memberSettings.roleTitle.trim(),
-                    permissions: memberSettings.permissions,
-                  }),
+                  () => {
+                    const dutyPayload = memberSettings.duty !== (memberSettings._origDuty || '')
+                      ? memberSettings.duty || null
+                      : undefined
+                    return (async () => {
+                      const res = await updateMemberSalary(memberSettings.userId, {
+                        salary: Number(memberSettings.salary),
+                        role_title: memberSettings.roleTitle.trim(),
+                        permissions: memberSettings.permissions,
+                      })
+                      if (res?.company) setData(res.company)
+                      if (dutyPayload !== undefined) {
+                        const dres = await setMemberDuty(memberSettings.userId, dutyPayload)
+                        if (dres?.company) setData(dres.company)
+                      }
+                      return res
+                    })()
+                  },
                   'company.memberUpdated',
                   () => setMemberSettings(null),
                 )}>

@@ -907,6 +907,9 @@
     "repay": "Repay",
     "loanIssued": "Loan issued",
     "loanRepaid": "Loan repaid",
+    "loanFrozen": "Loan overdue — assets are being seized",
+    "loanDue": "due {{date}}",
+    "loanRecovered": "covered by auction: {{amt}} $",
     "dailyRate": "Daily rate",
     "openDepositTitle": "Open deposit",
     "depositOpened": "Deposit opened",
@@ -1393,7 +1396,36 @@
       "namePlaceholder": "e.g. MyCoin",
       "confirm": "Issue"
     },
-    "logoUpload": "Upload logo"
+    "logoUpload": "Upload logo",
+    "duty": {
+      "label": "Duty",
+      "none": "No duty",
+      "clerk": "Clerk",
+      "procurement": "Procurement",
+      "status": "Shifts completed: {{streak}} · status: {{ok}}",
+      "stateOk": "on track",
+      "stateMiss": "shift failed",
+      "missNote": "your contribution to company income is temporarily halved",
+      "taskTitle": "Reconciliation report: enter the company's real figures",
+      "deadline": "until {{time}}",
+      "field": {
+        "budget": "Company budget, $",
+        "assets": "Company asset count",
+        "stock": "Warehouse (total kg)"
+      },
+      "submit": "Submit report",
+      "noTask": "No open report — the next one arrives with your shift",
+      "done": "Report accepted — shift completed",
+      "failed": "Report rejected: figures don't match",
+      "fillAll": "Fill in all fields",
+      "limitNote": "Daily procurement limit left: ${{left}} of ${{limit}}",
+      "pickResource": "Choose a resource…",
+      "pickWarehouse": "Choose a warehouse…",
+      "qty": "Quantity",
+      "procure": "Procure",
+      "procured": "Procurement of ${{total}} completed",
+      "procureInvalid": "Choose a resource and warehouse, and enter a quantity"
+    }
   },
   "cityroof": {
     "buyWc": "Buy WC",
@@ -1410,7 +1442,7 @@
     "help": "How to play",
     "helpTitle": "How to play City Roof",
     "helpText": "Choose a rival business and pay for an attack. Then build the secret combination in 3 attempts: click a peg to change its digit and submit your guess. After three mistakes, the combination changes immediately.",
-    "helpLeague": "Your league is based on your total asset value: Novices — under $1M, Bronze — $1M+, Silver — $25M+, Gold — $250M+, Platinum — $1B+, Diamond — $5B+. Your league and room stay fixed for the season; you can capture only businesses in your room.",
+    "helpLeague": "Your league is based on reputation earned only in City Roof: capturing a business +25, losing one −15, winning the season +100. Everyone starts at 1000, cap is 2000 (Novice <1100, Bronze, Silver, Gold, Platinum, Diamond at 1850+). Rooms group players with similar reputation; Novice and Bronze also split by capital: under $20M and $20M+. Rooms are reshuffled every season.",
     "activePlayer": "Active player",
     "formerPlayer": "Participated, no current holdings",
     "holdBonus": "Holding income",
@@ -1497,7 +1529,9 @@
       "shop_discount": "Equipment discount",
       "warcoin_discount": "WarCoin discount",
       "daily_cash": "Daily income"
-    }
+    },
+    "reputation": "Reputation",
+    "reputationHelp": "Reputation points determine your league. They grow only through City Roof play: capture +25, business lost −15, season win +100. Maximum 2000."
   },
   "mining": {
     "defaultFarmName": "Farm #{{n}}",
@@ -2172,7 +2206,9 @@
     "worldAccessRequested": "Request sent — wait for admin approval",
     "worldPrivateTitle": "World #{{n}} is private",
     "worldPrivateHint": "To enter this world, send a request — the admin approves it manually.",
-    "worldRequestAccess": "Request access"
+    "worldRequestAccess": "Request access",
+    "usernameHint": "Latin letters, digits, _ and - only (3–32 characters). Example: Trader2026",
+    "usernameInvalid": "Username must contain only Latin letters, digits, _ and - (3–32 characters)"
   },
   "admin": {
     "title": "Admin Panel",
@@ -2836,6 +2872,70 @@
     "copyright": "© TradeVerse™ and contributors",
     "privacy": "Privacy Policy"
   },
+  "privacy": {
+    "updated": "Last updated: December 8, 2026",
+    "sections": [
+      {
+        "title": "General",
+        "paragraphs": [
+          "This policy describes what data the TradeVerse browser game (\"we\", \"the project\") collects and stores, and how it is used. By registering in the game you agree to this policy."
+        ]
+      },
+      {
+        "title": "What data we store",
+        "paragraphs": [
+          "Registration asks only for a nickname and password. We never ask for or store email, phone number or any other contact details."
+        ],
+        "items": [
+          "Nickname and password hash. The password is stored only as a one-way hash — never in plain text, not even by the administration.",
+          "Profile avatar and banner, if you upload them.",
+          "Registration date and interface settings (language, theme).",
+          "Game data: balance, trades, assets, companies, mining farms, operation history.",
+          "Support tickets — ticket text and related correspondence."
+        ]
+      },
+      {
+        "title": "Children and teens",
+        "paragraphs": [
+          "TradeVerse never asks for personally identifying data: no real name, age or contacts. You can play under a game nickname. If you are under 14, we recommend playing with parental consent."
+        ]
+      },
+      {
+        "title": "Sign-in and cookies",
+        "paragraphs": [
+          "After signing in, the session token is kept in your browser's localStorage — that is what lets you skip the password on each visit. No third-party analytics or ad trackers are used, and there are no advertising cookies."
+        ]
+      },
+      {
+        "title": "Who can see your data",
+        "paragraphs": [
+          "Your nickname, avatar, net worth and achievements are visible to other players on the leaderboard and profiles — that is part of the gameplay. Your password, session token and internal data are visible only to the server."
+        ],
+        "items": [
+          "Administrators may view game data when handling tickets and incidents.",
+          "We never sell or share player data with third parties."
+        ]
+      },
+      {
+        "title": "External services",
+        "paragraphs": [
+          "For in-game quotes the server fetches public market data from external providers (CoinGecko, Finnhub). These requests are made by the backend on its own behalf — your personal data is not sent to them."
+        ]
+      },
+      {
+        "title": "Data deletion",
+        "paragraphs": [
+          "You can request deletion of your account and its data via the in-game Support tab or through the project repository. Deletion is irreversible: balance, assets and operation history are erased along with the account."
+        ]
+      },
+      {
+        "title": "Policy changes",
+        "paragraphs": [
+          "We may update this policy. The current version is always available in the in-game Privacy tab; significant changes are announced via in-game notifications."
+        ]
+      }
+    ]
+  },
   "upgrade": {
     "title": "Upgrades",
     "currentLevel": "Level",
@@ -3047,7 +3147,7 @@
     "workersKpiHelp": "Current workers versus available staff; staff affects production efficiency.",
     "workersSaved": "Workers updated: {{count}}",
     "workersHint": "Efficiency = workers/catalog crew (max ×2). No workers — no production.",
-    "food": "Food (bread)",
+    "food": "Worker food",
     "foodBuy": "Order bread",
     "foodStock": "Bread stock",
     "foodHint": "Each worker eats 0.5 kg of bread per hour. Fed ×1.0, hungry ×0.6.",
@@ -3062,6 +3162,8 @@
     "haulNow": "Dispatch trucks",
     "truckBusy": "On route",
     "sell": "Sell",
+    "sellQuarter": "Sell 25%",
+    "sellAllShort": "All",
     "sellHint": "Price: ${{price}} per unit",
     "recipe": "Recipe: {{consumes}} wheat/h → {{produces}} bread/h (full crew)",
     "efficiency": "Efficiency",
@@ -3082,7 +3184,11 @@
     "res_gold": "Gold",
     "res_diamond": "Diamond",
     "res_wood": "Wood",
-    "res_processed_wood": "Processed wood"
+    "res_processed_wood": "Processed wood",
+    "hireCost": "Hiring: ${{cost}} per worker",
+    "salaryPerH": "Salary: ${{salary}}/h per worker",
+    "payrollNow": "Now",
+    "workersHired": "Hired {{hired}} for ${{cost}}: {{count}}/{{max}}"
   },
   "rename": {
     "title": "Rename",

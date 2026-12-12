@@ -44,4 +44,25 @@ assert rejects(term_days=22)
 assert rejects(daily_rate=-0.01)
 assert rejects(daily_rate=0.51)
 
+# ── Взыскание по гос. кредитам: чистая логика ────────────────────────────────
+
+now = bank_credit.datetime(2026, 1, 10, 12, 0, tzinfo=bank_credit.timezone.utc)
+
+loan = {"amount": 1000.0, "interest": 100.0, "recovered": 0.0}
+assert bank_credit._loan_total(loan) == 1100.0
+assert bank_credit._loan_due(loan) == 1100.0
+loan["recovered"] = 600.0
+assert bank_credit._loan_due(loan) == 500.0
+loan["recovered"] = 2000.0
+assert bank_credit._loan_due(loan) == 0.0
+
+asset = {"price": 10000.0, "level": 3}
+assert bank_credit._asset_base_value(asset) == 17000.0
+assert bank_credit._asset_base_value({"price": 500.0}) == 500.0
+
+# Константы конвейера согласованы
+assert bank_credit.SEIZE_GRACE == bank_credit.timedelta(hours=24)
+assert bank_credit.AUCTION_MIN_RATIO < 1.0
+assert bank_credit.COMPANY_RELIST_MAX >= 1
+
 print("bank credit logic OK")

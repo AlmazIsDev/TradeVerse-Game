@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 // Car — иконка для пункта меню «Автосалон» (CarsTab).
-import { Wallet, Building2, ShoppingCart, Castle, Coins, TrendingUp, Home, Building, Store, Trophy, Cpu, Settings, Landmark, Car, Handshake, Boxes, LifeBuoy, Award, BookOpen, MousePointerClick } from 'lucide-react'
+import { Wallet, Building2, ShoppingCart, Castle, Coins, TrendingUp, Home, Building, Store, Trophy, Cpu, Settings, Landmark, Car, Handshake, Boxes, LifeBuoy, Award, BookOpen, MousePointerClick, ShieldCheck } from 'lucide-react'
 
 const ICON_MAP = {
   account: Wallet,
@@ -109,6 +109,13 @@ function Sidebar({ activeTab, onTabChange }) {
         >
           <span className="sidebar-item-icon"><LifeBuoy size={18} /></span>
           <span className="sidebar-item-label">{t('nav.support')}</span>
+        </button>
+        <button
+          className={`sidebar-item ${activeTab === 'privacy' ? 'active' : ''}`}
+          onClick={() => onTabChange('privacy')}
+        >
+          <span className="sidebar-item-icon"><ShieldCheck size={18} /></span>
+          <span className="sidebar-item-label">{t('legal.privacy')}</span>
         </button>
         <button
           className={`sidebar-item ${activeTab === 'settings' ? 'active' : ''}`}

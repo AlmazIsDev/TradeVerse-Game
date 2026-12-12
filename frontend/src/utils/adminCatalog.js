@@ -307,7 +307,7 @@ export const ADMIN_FACTORIES_CATALOG = [
       produces: 'bread',       // что производит
       input: 'wheat',          // что потребляет
       outputPerHour: 120,      // кг хлеба в час при штатном составе
-      consumesPerHour: 240,    // кг пшеницы в час при штатном составе
+      consumesPerHour: 360,    // кг пшеницы в час при штатном составе (рецепт 3:1)
       capacity: 30000,         // ёмкость хранилища (на каждый ресурс отдельно)
     },
     employees: 20,
@@ -333,8 +333,9 @@ export const ADMIN_SOURCES_CATALOG = [
     color: '#64748b',
     emoji: '⛏️',
     specs: {
-      resource: 'metal',        // что добывает
-      outputPerHour: 600,       // базовая добыча в час (штатный состав)
+      resource: 'metal',        // основной ресурс
+      resources: { metal: 0.6, copper: 0.3, bronze: 0.1 }, // доли выпуска по жилам
+      outputPerHour: 500,       // базовая добыча в час (штатный состав)
       capacity: 50000,          // ёмкость хранилища 1-го уровня (кг)
       employees: 8,
     },
@@ -352,8 +353,8 @@ export const ADMIN_SOURCES_CATALOG = [
     color: '#22c55e',
     emoji: '🌾',
     specs: {
-      resource: 'food',
-      outputPerHour: 800,
+      resource: 'wheat',      // должен совпадать с backend/resources.py
+      outputPerHour: 1800,
       capacity: 60000,
       employees: 6,
     },
@@ -372,7 +373,8 @@ export const ADMIN_SOURCES_CATALOG = [
     emoji: '🪵',
     specs: {
       resource: 'wood',
-      outputPerHour: 500,
+      resources: { wood: 0.7, processed_wood: 0.3 }, // processed_wood — вход рецепта GPU
+      outputPerHour: 800,
       capacity: 45000,
       employees: 10,
     },
@@ -381,14 +383,8 @@ export const ADMIN_SOURCES_CATALOG = [
    },
  ]
 
- // Временно запрещённые к покупке активы (Поле, Шахта, Лесопилка, Завод видеокарт, Пекарня).
- export const TEMP_DISABLED_SLUGS = new Set([
-   "admin-src-mine-1",   // Шахта
-   "admin-src-field-1",  // Поле
-   "admin-src-sawmill-1",// Лесопилка
-   "admin-fac-gpu-1",    // Завод видеокарт
-   "admin-fac-bakery-1", // Пекарня
- ]);
+ // Временно запрещённые к покупке активы (пусто — все открыты).
+ export const TEMP_DISABLED_SLUGS = new Set([]);
 
  // ── BUSINESS: бизнесы из админ-справочника (PriceEditorTab) ───────────────────
 // 12 моделей, сгруппированы по category (retail/tech/service/office).
